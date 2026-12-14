@@ -71,11 +71,12 @@ mod tests {
     use std::path::PathBuf;
 
     fn config() -> Config {
+        let root = std::env::temp_dir();
         Config {
-            robot: PathBuf::from("/Applications/Nexa Bridge.app/Contents/MacOS/nexa-robot"),
-            state: PathBuf::from("/Users/vale/.nexa-hardware/link.json"),
+            robot: root.join("Nexa Bridge.app/Contents/MacOS/nexa-robot"),
+            state: root.join(".nexa-hardware/link.json"),
             workspace: "nexa-staging".to_owned(),
-            codex: PathBuf::from("/Users/vale/.local/bin/codex"),
+            codex: root.join(".local/bin/codex"),
             thread: "01a2707d-632e-7712-b867-c7baaa4bd3bb".to_owned(),
         }
     }
