@@ -265,6 +265,26 @@ nexa-robot photo    "$HOME/.nexa-hardware/edge.json" my-workspace <command-id> <
   `{"refused": {"status", "code", "detail"}}` (or `{"refused": {"status": 429, "retry_after"}}`) and exits **2**,
   so the runtime tells it from a transport failure, which exits 1 with the error on stderr.
 
+## The wakes of an assistant link {#wakes}
+
+An assistant link is a declared `gateway` with exactly one capability, the actuation `assistant.wake`, approved by
+its own person in the workspace (Agora's `docs/wiki/assistant-wake.md`). Its runtime — a separate program, never the
+Bridge — asks for wakes and queues each one to the person's coding assistant with the assistant's own CLI. The Bridge
+carries three more doors, the same shape as the command doors:
+
+```sh
+nexa-robot wakes        "$HOME/.nexa-hardware/link.json" my-workspace 30
+nexa-robot wake-taken   "$HOME/.nexa-hardware/link.json" my-workspace <wake-id>
+echo '{"outcome":"queued"}' | nexa-robot wake-outcome "$HOME/.nexa-hardware/link.json" my-workspace <wake-id>
+```
+
+- `wakes` waits up to the given seconds (0–30) and prints `{wakes: [{wake_id, discussion_id, message_id}], enabled}`:
+  two integers per wake, never content, author or title. A wake is returned until it is taken.
+- `wake-taken` records that the runtime took it; `wake-outcome` sends the runtime's JSON object on stdin as written,
+  `{"outcome": "queued" | "failed", "detail"?}`. Repeating either changes nothing.
+- The Bridge reads nothing of a wake, keeps nothing and retries nothing. A refusal prints `{"refused": …}` and exits
+  **2**; a transport failure exits 1.
+
 ## Live acceptance and remaining coverage
 
 The staging acceptance used a real USB-connected UNO Q and a ROS Jazzy ARM64 robot. Each device
@@ -322,6 +342,7 @@ exists.
 
 ## Changelog
 
+- 2026-12-14 — the wake doors of an assistant link: `wakes`, `wake-taken`, `wake-outcome` ([#wakes](#wakes)).
 - 2026-11-14 — `photo`: a declared device sends one photo of a running command, bytes and digest as they are;
   the workspace decides whether the command may publish it ([#commands](#commands)).
 - 2026-11-10 — A declared device may pair as a `gateway` and declare `actuate` capabilities; a `lab_board` or a
