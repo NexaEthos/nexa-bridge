@@ -7,6 +7,19 @@ lives in the wiki pages under `docs/wiki/`.
 
 ## [Unreleased]
 
+### Added
+
+- `nexa-robot wakes`, `wake-taken` and `wake-outcome` carry an assistant link's wakes: two integers each, the
+  discussion and the message, never content. The Bridge reads nothing of a wake and retries nothing.
+- `nexa-assistant-link`, the assistant link: it asks for wakes through those doors and queues each one to Codex
+  with Codex's own CLI (`codex queue`, separate arguments, no shell, a fixed text with the two integers), then
+  reports what Codex answered. It reads nothing of Agora and holds no MCP token.
+
+### Security
+
+- Dependencies updated for RUSTSEC-2026-0592, -0594, -0649, -0650 and -0659 (`url`, `cookie`, `serde_json`), and
+  the yanked `serde`, `serde_core`, `serde_derive` and `pin-project-lite` releases replaced.
+
 ## [1.3.0] - 2026-11-19
 
 ### Added
