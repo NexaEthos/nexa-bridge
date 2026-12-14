@@ -28,6 +28,7 @@ out. Everything in this workspace follows from that single fact.
 | `nexa-llm-bridge` | An OpenAI-compatible reverse proxy in front of your local model server. Does auth, streaming passthrough, load balancing, and box observability. |
 | `nexa-llm-connector` | Dials out over WSS to the relay, holds the tunnel, forwards each request to the bridge and streams the answer back. |
 | `nexa-robot` | Read-only USB board diagnostics, one-shot local ROS battery readings and direct HTTPS hardware observations. Continuous ROS/Zenoh transport remains unimplemented; see [robot.md](robot.md). |
+| `nexa-assistant-link` | A person's assistant link: asks for wakes through `nexa-robot`'s wake doors and queues each one to Codex with Codex's own CLI; see [assistant-link.md](assistant-link.md). |
 | the relay | The cloud-side endpoint the connector attaches to. **Not part of this repo.** Anything speaking `nexa-tunnel-protocol` over a WebSocket can play this role. |
 
 ## The path of one request
