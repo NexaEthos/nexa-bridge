@@ -4,6 +4,8 @@
 #![warn(missing_docs, missing_debug_implementations)]
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(target_os = "macos")]
+mod assistant;
 mod diagnostics;
 mod hardware;
 mod managed;
@@ -293,6 +295,43 @@ async fn export_diagnostics(context: State<'_, DesktopContext>) -> Result<String
     Ok(path.display().to_string())
 }
 
+fn set_up(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let dir = app.path().app_config_dir()?;
+    app.manage(DesktopContext {
+        dir,
+        app: app.handle().clone(),
+        operations: tokio::sync::Mutex::new(()),
+        hardware_operations: tokio::sync::Mutex::new(()),
+        hardware_wake: tokio::sync::Notify::new(),
+        hardware_failure: tokio::sync::Mutex::new(None),
+    });
+
+    hardware::start_scheduler(app.handle());
+    #[cfg(target_os = "macos")]
+    assistant::resume(app.handle());
+    let menu = tray::build(app.handle())?;
+    if let Some(icon) = app.tray_by_id("main") {
+        icon.set_menu(Some(menu))?;
+        icon.on_menu_event(|app, event| tray::on_menu_event(app, event.id().as_ref()));
+        icon.on_tray_icon_event(|icon, event| {
+            tray::on_tray_event(icon.app_handle(), &event);
+        });
+    }
+
+    let handle = app.handle().clone();
+    match ui_state(&handle) {
+        Ok(state) if state.ready => {
+            toggle(&handle);
+        }
+        Ok(_) => tray::show_panel(&handle),
+        Err(e) => {
+            tracing::error!(error = %e, "cannot load desktop state");
+            tray::show_panel(&handle);
+        }
+    }
+    Ok(())
+}
+
 fn main() -> anyhow::Result<()> {
     rustls::crypto::aws_lc_rs::default_provider()
         .install_default()
@@ -305,7 +344,7 @@ fn main() -> anyhow::Result<()> {
         )
         .init();
 
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             tray::show_panel(app);
         }))
@@ -317,8 +356,19 @@ fn main() -> anyhow::Result<()> {
         ))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Supervisor::default())
-        .manage(updates::Pending::default())
+        .manage(updates::Pending::default());
+    #[cfg(target_os = "macos")]
+    let builder = builder.manage(assistant::Assistant::default());
+    builder
         .invoke_handler(tauri::generate_handler![
+            #[cfg(target_os = "macos")]
+            assistant::assistant_state,
+            #[cfg(target_os = "macos")]
+            assistant::assistant_begin,
+            #[cfg(target_os = "macos")]
+            assistant::assistant_action,
+            #[cfg(target_os = "macos")]
+            assistant::assistant_choose,
             hardware::hardware_state,
             hardware::hardware_inventory,
             hardware::hardware_inspect,
@@ -338,40 +388,7 @@ fn main() -> anyhow::Result<()> {
             updates::check_update,
             updates::install_update
         ])
-        .setup(|app| {
-            let dir = app.path().app_config_dir()?;
-            app.manage(DesktopContext {
-                dir,
-                app: app.handle().clone(),
-                operations: tokio::sync::Mutex::new(()),
-                hardware_operations: tokio::sync::Mutex::new(()),
-                hardware_wake: tokio::sync::Notify::new(),
-                hardware_failure: tokio::sync::Mutex::new(None),
-            });
-
-            hardware::start_scheduler(app.handle());
-            let menu = tray::build(app.handle())?;
-            if let Some(icon) = app.tray_by_id("main") {
-                icon.set_menu(Some(menu))?;
-                icon.on_menu_event(|app, event| tray::on_menu_event(app, event.id().as_ref()));
-                icon.on_tray_icon_event(|icon, event| {
-                    tray::on_tray_event(icon.app_handle(), &event);
-                });
-            }
-
-            let handle = app.handle().clone();
-            match ui_state(&handle) {
-                Ok(state) if state.ready => {
-                    toggle(&handle);
-                }
-                Ok(_) => tray::show_panel(&handle),
-                Err(e) => {
-                    tracing::error!(error = %e, "cannot load desktop state");
-                    tray::show_panel(&handle);
-                }
-            }
-            Ok(())
-        })
+        .setup(|app| set_up(app))
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
@@ -384,6 +401,8 @@ fn main() -> anyhow::Result<()> {
         .run(|app, event| {
             if let tauri::RunEvent::ExitRequested { .. } = event {
                 supervisor::shutdown(app);
+                #[cfg(target_os = "macos")]
+                assistant::shutdown(app);
             }
         });
     Ok(())

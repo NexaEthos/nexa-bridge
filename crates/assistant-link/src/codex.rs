@@ -1,4 +1,4 @@
-//! Codex's own door: `codex queue --thread <thread> --message <text>`, separate arguments, no shell.
+//! Codex's own door: `codex queue --thread=<thread> --message <text>`, separate arguments, no shell.
 
 use std::process::Stdio;
 use std::time::Duration;
@@ -27,7 +27,12 @@ pub fn outcome_of(code: Option<i32>, stderr: &[u8]) -> Outcome {
 pub async fn queue(config: &Config, wake: &Wake) -> Outcome {
     let text = message(wake);
     let run = Command::new(&config.codex)
-        .args(["queue", "--thread", &config.thread, "--message", &text])
+        .args([
+            "queue",
+            &format!("--thread={}", config.thread),
+            "--message",
+            &text,
+        ])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())

@@ -39,7 +39,26 @@ One JSON file she writes once; every path absolute, nothing else accepted:
 ```
 
 `codex` is the CLI she chose and `thread` the Codex thread to wake (a chat in Codex's VS Code extension or in the
-ChatGPT app for Mac, with Codex open).
+ChatGPT app for Mac, with Codex open), by its id or by its exact name: `codex queue --thread` takes either.
+
+## The desktop {#desktop}
+
+The Mac app does all of the above from its **Assistant** tab, so nobody writes a file by hand. The tab is there on
+macOS alone, because v1 wakes Codex on a Mac; the Mac bundle carries `nexa-robot` and `nexa-assistant-link` beside
+its two other sidecars.
+
+1. **Pair.** The panel writes the declaration, runs `nexa-robot pair-declared` and opens the approval page. The
+   person approves in the browser and chooses the MCP connection; the app never approves anything.
+2. **Choose.** The Codex program and the chat to wake. The app checks that the program exists and that the chat is
+   named on one line.
+3. **Run.** Once the approval is there the app starts the link and keeps it running, again at the next start of the
+   app. The panel's switch is the computer's own: Agora's switch for the link stays off until the person turns it on
+   there, and no wake arrives before that.
+
+The app's settings live in `assistant/` under its configuration directory, readable by their owner alone. The app
+holds the link's stdin (`ASSISTANT_LINK_SUPERVISOR_PIPE=true`), so the link stops with the app however the app ends.
+When Agora refuses the link, the panel turns it off and shows Agora's reason. A link that stops for any other cause
+starts again on the same ladder as the other sidecars ([desktop.md#sidecar-lifecycle](desktop.md#sidecar-lifecycle)).
 
 ## The loop
 
@@ -47,17 +66,21 @@ ChatGPT app for Mac, with Codex open).
 
 1. **Ask.** `nexa-robot wakes <state> <workspace> 30`, one long poll after another.
 2. **Take, then act.** For each wake not handled yet: `wake-taken`; then
-   `codex queue --thread <thread> --message "New message in Agora: discussion <d>, message <m>. Read it with your
+   `codex queue --thread=<thread> --message "New message in Agora: discussion <d>, message <m>. Read it with your
    Nexa tools and answer if it concerns you."` — separate arguments, no shell, the text filled only with the two
    integers the link checked as integers.
 3. **Report.** `wake-outcome` with `{"outcome": "queued"}` when `codex queue` exits 0, else `{"outcome": "failed",
    "detail"}` with its exit status and first error line. Queued is not a turn: Agora's read receipt proves the turn.
 
-A refusal of the workspace (exit 2: the link revoked, its connection inactive, the person gone) rests the link one
-minute; a transport failure rests it 1, 2, 4… seconds, at most five minutes. `codex queue` that gives no answer in
+A refusal the person has to resolve (the link revoked, its connection inactive, the person gone) ends the link: it
+prints Agora's words and exits 77, because asking again would change nothing. When Agora asks it to wait, the link
+waits the time Agora names. A server error or a transport failure rests it 1, 2, 4… seconds, at most five minutes.
+`codex queue` that gives no answer in
 two minutes is reported failed. With Codex closed the message waits in Agora; the outcome says what Codex answered.
 
 ## Changelog
 
+- 2026-12-22 — The Mac app pairs, configures and runs the link. A refusal the person must resolve ends the link
+  instead of being asked again every minute; a thread may be given by its exact name.
 - 2026-12-14 — The link: `declaration` and `run`, over the Bridge's wake doors (Agora's assistant-wake design, Max's
   yes to the Codex v1 build).

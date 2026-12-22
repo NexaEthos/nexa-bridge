@@ -3,10 +3,10 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail, ensure};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// The link's configuration, one JSON file the person writes once.
-#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
     /// Absolute path of the `nexa-robot` program that carries the wake doors.
@@ -17,7 +17,7 @@ pub struct Config {
     pub workspace: String,
     /// Absolute path of Codex's own CLI.
     pub codex: PathBuf,
-    /// The Codex thread a wake is queued to.
+    /// The Codex thread a wake is queued to: its session id, or its exact name.
     pub thread: String,
 }
 
@@ -29,8 +29,22 @@ fn plain(value: &str, extra: &[char], max: usize) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || extra.contains(&c))
 }
 
-fn absolute(path: &Path, what: &str) -> Result<()> {
+/// Check that a program or a file is named by its absolute path.
+/// # Errors
+/// The path is relative.
+pub fn check_program(path: &Path, what: &str) -> Result<()> {
     ensure!(path.is_absolute(), "Name {what} by its absolute path");
+    Ok(())
+}
+
+/// Check the thread's shape: one line of text, exactly as Codex shows it.
+/// # Errors
+/// The thread is empty, has spaces around it or holds control characters.
+pub fn check_thread(thread: &str) -> Result<()> {
+    ensure!(
+        !thread.is_empty() && thread.trim() == thread && !thread.chars().any(char::is_control),
+        "Name the Codex chat by its session id or its exact name, on one line"
+    );
     Ok(())
 }
 
@@ -52,16 +66,13 @@ impl Config {
     /// # Errors
     /// Names the first field out of shape.
     pub fn check(&self) -> Result<()> {
-        absolute(&self.robot, "the nexa-robot program")?;
-        absolute(&self.state, "the link's state file")?;
-        absolute(&self.codex, "Codex's CLI")?;
+        check_program(&self.robot, "the nexa-robot program")?;
+        check_program(&self.state, "the link's state file")?;
+        check_program(&self.codex, "Codex's CLI")?;
         if !plain(&self.workspace, &['-', '_'], 63) {
             bail!("The workspace is its slug: letters, digits, hyphens and underscores");
         }
-        if !plain(&self.thread, &['-'], 128) {
-            bail!("The thread is Codex's thread id: letters, digits and hyphens");
-        }
-        Ok(())
+        check_thread(&self.thread)
     }
 }
 
@@ -89,11 +100,18 @@ mod tests {
             ..config()
         };
         assert!(relative.check().is_err());
-        let shell = Config {
-            thread: "x; rm -rf ~".to_owned(),
+        let named = Config {
+            thread: "Fable: the release, part 2".to_owned(),
             ..config()
         };
-        assert!(shell.check().is_err());
+        assert!(named.check().is_ok());
+        for wrong in ["", " x", "two\nlines"] {
+            let config = Config {
+                thread: wrong.to_owned(),
+                ..config()
+            };
+            assert!(config.check().is_err(), "{wrong:?}");
+        }
         let slug = Config {
             workspace: "a/b".to_owned(),
             ..config()

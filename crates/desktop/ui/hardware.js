@@ -139,9 +139,9 @@
     await operation(readState);
   }
 
-  for (const page of ["models", "devices"]) {
+  for (const page of ["models", "devices", "assistant"]) {
     el(`tab-${page}`).addEventListener("click", () => {
-      for (const name of ["models", "devices"]) {
+      for (const name of ["models", "devices", "assistant"]) {
         el(`${name}-panel`).hidden = name !== page;
         el(`tab-${name}`).setAttribute("aria-pressed", String(name === page));
       }

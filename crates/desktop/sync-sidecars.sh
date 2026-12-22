@@ -19,21 +19,23 @@ case "$sidecar_target_dir" in
   *) sidecar_target_dir="$workspace_dir/$sidecar_target_dir" ;;
 esac
 sidecar_extension=""
+sidecars=(nexa-llm-bridge nexa-llm-connector)
 case "$sidecar_triple" in
   *-windows-*) sidecar_extension=".exe" ;;
+  *-apple-darwin) sidecars+=(nexa-robot nexa-assistant-link) ;;
 esac
 
 echo "target triple: $sidecar_triple"
 cargo build --release --locked --manifest-path "$workspace_dir/Cargo.toml" \
   --target "$sidecar_triple" --target-dir "$sidecar_target_dir" \
-  -p nexa-llm-bridge -p nexa-llm-connector
+  "${sidecars[@]/#/--package=}"
 
 mkdir -p "$sidecar_dir/binaries"
-for bin in nexa-llm-bridge nexa-llm-connector; do
+for bin in "${sidecars[@]}"; do
   src="$sidecar_target_dir/$sidecar_triple/release/$bin$sidecar_extension"
   [ -f "$src" ] || { echo "missing $src" >&2; exit 1; }
 done
-for bin in nexa-llm-bridge nexa-llm-connector; do
+for bin in "${sidecars[@]}"; do
   src="$sidecar_target_dir/$sidecar_triple/release/$bin$sidecar_extension"
   cp "$src" "$sidecar_dir/binaries/$bin-$sidecar_triple$sidecar_extension"
   echo "  binaries/$bin-$sidecar_triple$sidecar_extension"
