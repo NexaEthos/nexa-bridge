@@ -52,7 +52,8 @@
   function render(next, fill) {
     state = next;
     el("assistant-status").textContent = headline();
-    el("assistant-workspace").textContent = state.workspace ? `Workspace: ${state.workspace}` : "";
+    el("assistant-workspace").textContent = state.workspace
+      ? `Workspace: ${state.workspace}. In Agora you turn the link on and choose which discussions wake it.` : "";
     el("assistant-detail").textContent = state.detail || "";
     el("assistant-detail").hidden = !state.detail;
     if (fill) {
