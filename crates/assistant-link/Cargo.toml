@@ -1,0 +1,16 @@
+[package]
+name = "nexa-assistant-link"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "The assistant link: asks the workspace for wakes through nexa-robot and queues each one to the person's Codex."
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["io-util"] }
+tracing.workspace = true
+tracing-subscriber.workspace = true

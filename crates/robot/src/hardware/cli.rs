@@ -120,6 +120,45 @@ pub async fn report(
         .await
 }
 
+/// Wait up to `wait` seconds for an assistant link's wakes.
+/// # Errors
+/// Reports unreadable state, a refused credential, transport failures and the workspace's refusals.
+pub async fn wakes(path: &Path, expected_workspace: &str, wait: u64) -> Result<Value, Error> {
+    declared(path, expected_workspace)
+        .await?
+        .poll_wakes(wait)
+        .await
+}
+
+/// Tell the workspace the link took a wake.
+/// # Errors
+/// Reports unreadable state, a refused credential, transport failures and the workspace's refusals.
+pub async fn wake_taken(
+    path: &Path,
+    expected_workspace: &str,
+    wake_id: &str,
+) -> Result<Value, Error> {
+    declared(path, expected_workspace)
+        .await?
+        .take_wake(wake_id)
+        .await
+}
+
+/// Send what the assistant's door answered when the link queued a wake.
+/// # Errors
+/// Reports unreadable state, a refused credential, transport failures and the workspace's refusals.
+pub async fn wake_outcome(
+    path: &Path,
+    expected_workspace: &str,
+    wake_id: &str,
+    body: &Value,
+) -> Result<Value, Error> {
+    declared(path, expected_workspace)
+        .await?
+        .report_wake(wake_id, body)
+        .await
+}
+
 /// Send one photo of a running command, kept by the device at a declared view.
 /// # Errors
 /// Reports an unreadable photo or state, a refused credential, transport failures and the workspace's refusals.

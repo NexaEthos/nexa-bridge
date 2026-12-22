@@ -23,6 +23,7 @@ the explanation stays in one place.
 - [Connector](connector.md) — the dial-out loop, reconnection, keepalive, timeouts.
 - [Node observability](node-observability.md) — `/_node/stats` and `/_node/logs`.
 - [Robot module](robot.md) — topic governance and Foxglove encoders.
+- [Assistant link](assistant-link.md) — wakes the person's Codex when Agora hands a wake.
 - [Desktop app](desktop.md) — the Tauri tray app, managed linking and verified connection state.
 - [Model selection](model-selection.md) — exclusive serving and the workspace's models with Nexa's guides.
 - [Profiles](profiles.md) — the operating presets Agora sends with, the Qwen reasoning budget, what each runtime

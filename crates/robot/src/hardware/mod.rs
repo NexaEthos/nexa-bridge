@@ -8,10 +8,12 @@ mod error;
 mod observation;
 #[cfg(unix)]
 mod store;
+mod wakes;
 
 #[cfg(unix)]
 pub use cli::{
     Delivery, acknowledge, command, commands, deliver, device, observe, pair, photo, report,
+    wake_outcome, wake_taken, wakes,
 };
 pub use client::{Acknowledged, Device, Pairing, Session};
 use client::{random_id, timestamp};

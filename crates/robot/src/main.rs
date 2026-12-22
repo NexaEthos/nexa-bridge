@@ -18,7 +18,7 @@ async fn main() -> anyhow::Result<ExitCode> {
     {
         writeln!(
             std::io::stdout(),
-            "nexa-robot: read-only hardware observations\n\ninspect-uno-q <ADB-serial>\ninspect-ros-battery\npair-uno-q <private-state-file> <API-origin> <approval-origin> <ADB-serial> <asset>\npair-ros-battery <private-state-file> <API-origin> <approval-origin> <asset>\npair-declared <private-state-file> <API-origin> <approval-origin> <lab_board|robot|gateway> <declaration.json> <asset>\nobserve <state-file> <expected-workspace-slug>\ndeliver <state-file> <expected-workspace-slug> <outbox-directory>\ndevice <state-file>\ncommands <state-file> <expected-workspace-slug> <wait-seconds 0-30>\ncommand <state-file> <expected-workspace-slug> <command-id>\nack <state-file> <expected-workspace-slug> <command-id>   (the acknowledgement as JSON on stdin)\nresult <state-file> <expected-workspace-slug> <command-id>   (the outcome as JSON on stdin)\nphoto <state-file> <expected-workspace-slug> <command-id> <view> <photo.jpg|photo.png>\n\nPairing, observe, deliver, device and the command doors are available on Unix only. Pairing requires browser approval.\nObserve sends one observation or retries its pending event.\nDeliver beats, then sends a declared device's queued events and removes each once stored.\nThe command doors print the workspace's answer as one JSON line; a refusal prints {{\"refused\": …}} and exits 2.\nROS/Zenoh service mode is not implemented. See docs/wiki/robot.md."
+            "nexa-robot: read-only hardware observations\n\ninspect-uno-q <ADB-serial>\ninspect-ros-battery\npair-uno-q <private-state-file> <API-origin> <approval-origin> <ADB-serial> <asset>\npair-ros-battery <private-state-file> <API-origin> <approval-origin> <asset>\npair-declared <private-state-file> <API-origin> <approval-origin> <lab_board|robot|gateway> <declaration.json> <asset>\nobserve <state-file> <expected-workspace-slug>\ndeliver <state-file> <expected-workspace-slug> <outbox-directory>\ndevice <state-file>\ncommands <state-file> <expected-workspace-slug> <wait-seconds 0-30>\ncommand <state-file> <expected-workspace-slug> <command-id>\nack <state-file> <expected-workspace-slug> <command-id>   (the acknowledgement as JSON on stdin)\nresult <state-file> <expected-workspace-slug> <command-id>   (the outcome as JSON on stdin)\nphoto <state-file> <expected-workspace-slug> <command-id> <view> <photo.jpg|photo.png>\nwakes <state-file> <expected-workspace-slug> <wait-seconds 0-30>   (an assistant link's wakes)\nwake-taken <state-file> <expected-workspace-slug> <wake-id>\nwake-outcome <state-file> <expected-workspace-slug> <wake-id>   (the outcome as JSON on stdin)\n\nPairing, observe, deliver, device and the command doors are available on Unix only. Pairing requires browser approval.\nObserve sends one observation or retries its pending event.\nDeliver beats, then sends a declared device's queued events and removes each once stored.\nThe command and wake doors print the workspace's answer as one JSON line; a refusal prints {{\"refused\": …}} and exits 2.\nROS/Zenoh service mode is not implemented. See docs/wiki/robot.md."
         )?;
         return Ok(ExitCode::SUCCESS);
     }
@@ -36,7 +36,14 @@ async fn main() -> anyhow::Result<ExitCode> {
     if args.first().is_some_and(|command| {
         matches!(
             command.as_str(),
-            "commands" | "command" | "ack" | "result" | "photo"
+            "commands"
+                | "command"
+                | "ack"
+                | "result"
+                | "photo"
+                | "wakes"
+                | "wake-taken"
+                | "wake-outcome"
         )
     }) {
         return command_door(&args).await;
@@ -143,6 +150,18 @@ async fn command_door(args: &[String]) -> anyhow::Result<ExitCode> {
         }
         [door, path, workspace, id] if door == "result" => {
             hardware::report(std::path::Path::new(path), workspace, id, &stdin_body()?).await
+        }
+        [door, path, workspace, wait] if door == "wakes" => {
+            let wait: u64 = wait
+                .parse()
+                .map_err(|_| anyhow::anyhow!("The wait is a number of seconds, 0 to 30"))?;
+            hardware::wakes(std::path::Path::new(path), workspace, wait).await
+        }
+        [door, path, workspace, id] if door == "wake-taken" => {
+            hardware::wake_taken(std::path::Path::new(path), workspace, id).await
+        }
+        [door, path, workspace, id] if door == "wake-outcome" => {
+            hardware::wake_outcome(std::path::Path::new(path), workspace, id, &stdin_body()?).await
         }
         [door, path, workspace, id, view, file] if door == "photo" => {
             hardware::photo(
