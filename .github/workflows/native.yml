@@ -6,22 +6,18 @@ on:
     branches: [main]
     paths:
       - "crates/**"
-      - "vendor/**"
       - ".cargo/**"
       - "Cargo.toml"
       - "Cargo.lock"
       - "deny.toml"
-      - ".github/scripts/verify_glib_backport.py"
       - ".github/workflows/native.yml"
   pull_request:
     paths:
       - "crates/**"
-      - "vendor/**"
       - ".cargo/**"
       - "Cargo.toml"
       - "Cargo.lock"
       - "deny.toml"
-      - ".github/scripts/verify_glib_backport.py"
       - ".github/workflows/native.yml"
   workflow_dispatch:
   workflow_call:
@@ -114,8 +110,6 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Verify GLib backport
-        run: python3 .github/scripts/verify_glib_backport.py
       - uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d # stable branch
         with:
           toolchain: stable
@@ -141,15 +135,12 @@ jobs:
           cargo clippy -p nexa-desktop --all-targets --all-features --locked --target ${{ matrix.target }} -- "${clippy_args[@]}"
       - name: Test
         run: cargo test -p nexa-desktop --all-targets --all-features --locked --target ${{ matrix.target }}
-      - name: Test optimized GLib string iteration
-        if: runner.os == 'Linux'
-        run: cargo test -p nexa-desktop --release --locked --target ${{ matrix.target }} --test glib_variant
       - name: Bundle (unsigned)
         shell: bash
         working-directory: crates/desktop
         env:
           CI: "true"
-        run: npx --yes @tauri-apps/cli@2.12.1 build --ci --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+        run: npx --yes @tauri-apps/cli@2.13.1 build --ci --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
       - name: Collect
         shell: bash
         run: |

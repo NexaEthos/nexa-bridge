@@ -61,7 +61,7 @@ async fn main() -> anyhow::Result<ExitCode> {
         )?;
         return Ok(ExitCode::SUCCESS);
     }
-    rustls::crypto::ring::default_provider()
+    rustls::crypto::aws_lc_rs::default_provider()
         .install_default()
         .map_err(|_| anyhow::anyhow!("could not install the connector TLS provider"))?;
     let words: Vec<String> = std::env::args().skip(1).collect();

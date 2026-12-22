@@ -19,6 +19,9 @@ lives in the wiki pages under `docs/wiki/`.
 
 - Dependencies updated for RUSTSEC-2026-0592, -0594, -0649, -0650 and -0659 (`url`, `cookie`, `serde_json`), and
   the yanked `serde`, `serde_core`, `serde_derive` and `pin-project-lite` releases replaced.
+- TLS uses rustls' `aws-lc-rs` provider: the first key exchange offered is post-quantum (`X25519MLKEM768`).
+- Every dependency at its latest release, Tauri 2.13 and webkit2gtk 3 among them. The Linux desktop now uses
+  upstream GLib 0.22, so the vendored GLib backport is removed.
 
 ## [1.3.0] - 2026-11-19
 

@@ -70,9 +70,10 @@ posture is in effect.
 ## Other properties
 
 - `#![forbid(unsafe_code)]` in every crate.
-- TLS is **rustls with the `ring` provider**, installed process-wide at startup. No OpenSSL, no
-  `aws-lc` (which would drag in a cmake/C toolchain and break the clean static musl build). One
-  provider is shared by `reqwest` and `tokio-tungstenite`.
+- TLS is **rustls with the `aws-lc-rs` provider**, installed process-wide at startup: rustls deprecated its
+  `ring` provider because it has no post-quantum algorithms, and with `aws-lc-rs` the first key exchange
+  offered is the hybrid `X25519MLKEM768`. No OpenSSL. One provider is shared by `reqwest` and
+  `tokio-tungstenite`. Its C code builds with the platform's C compiler (`musl-tools` for the static binaries).
 - `/_node/*` commands are built **argv-style with no shell**, and `/_node/logs` can only name a unit
   from a configured whitelist. See [node-observability.md](node-observability.md).
 - Supply chain: CI runs `cargo deny check` (including transitive unsound advisories, licence allow-list, bans, source allow-list)
@@ -102,5 +103,6 @@ Connector intervals and upstream timeouts must be positive, preserving the 900-s
 
 ## Changelog
 
+- 2026-12-22 — TLS moved from the `ring` provider to `aws-lc-rs`, with post-quantum key exchange.
 - 2026-09-06 — Rejected empty credentials and unsafe endpoint configurations, disabled upstream
   redirects, and corrected the distinction between managed/manual trust and local runtime secret storage.

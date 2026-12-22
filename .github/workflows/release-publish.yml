@@ -30,7 +30,7 @@ defaults:
 env:
   TAG: ${{ inputs.tag || github.event.workflow_run.head_branch }}
   CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id || github.event.workflow_run.id }}
-  TAURI_CLI: "2.12.1"
+  TAURI_CLI: "2.13.1"
 
 jobs:
   verify:

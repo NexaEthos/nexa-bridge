@@ -29,7 +29,7 @@ async fn main() -> anyhow::Result<()> {
         return Ok(());
     }
     // reqwest is built with rustls-no-provider — install ring before any client exists.
-    rustls::crypto::ring::default_provider()
+    rustls::crypto::aws_lc_rs::default_provider()
         .install_default()
         .map_err(|_| anyhow::anyhow!("could not install the bridge TLS provider"))?;
 
