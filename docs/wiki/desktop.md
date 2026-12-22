@@ -96,8 +96,8 @@ record and proof intact; there is no silent discard or permanent UI dead end.
 
 ROS 2 guidance runs the existing battery-only CLI on the ROS host, with the environment sourced.
 Build it from the matching source using `cargo build --release --locked -p nexa-robot` and run
-`target/release/nexa-robot` (or add that directory to PATH). Current Bridge release assets do not
-include the robot CLI. The guide does not imply a downloadable robot binary.
+`target/release/nexa-robot` (or add that directory to PATH). No release asset
+offers the robot CLI for a robot's host: the Mac app carries one for its own assistant link only.
 The panel is not a remote SSH client or ROS graph bridge. The host CLI sends one observation per
 invocation; the desktop's USB scheduler is not claimed for the remote host. Generic serial Arduino,
 MCU pin control, flashing, camera streaming and actuation are outside this implementation.
@@ -107,6 +107,12 @@ rendering for all device/server content. No raw document or credential is passed
 Desktop hardware integration remains under acceptance until native keychain, real USB, staging
 readback/revocation and packaged restart/update trials are recorded. Existing CLI acceptance is not
 substituted for those trials.
+
+## Assistant panel
+
+On macOS a third tab pairs, configures and runs the assistant link, which wakes the person's Codex from Agora:
+[assistant-link.md#desktop](assistant-link.md#desktop). Its two programs, `nexa-robot` and `nexa-assistant-link`, are
+in the Mac bundle only (`tauri.macos.conf.json`).
 
 ## Shape (Rust + Tauri v2)
 
@@ -259,9 +265,9 @@ The release side — the signatures, `latest.json`, the stable names — is in [
 cargo run -p nexa-desktop
 ```
 
-The sidecar helper builds the bridge and connector before staging their target-suffixed names for
+The sidecar helper builds the bridge and connector (for a Mac also the robot CLI and the assistant link) before staging their target-suffixed names for
 Tauri. An optional target triple is passed to Cargo, not merely appended to host binaries. The
-default is `CARGO_BUILD_TARGET` or the compiler host. Both executables must exist before copying;
+default is `CARGO_BUILD_TARGET` or the compiler host. Every executable must exist before copying;
 Windows targets retain `.exe`. `CARGO_TARGET_DIR` is honored (relative paths resolve from the
 workspace root); otherwise the helper explicitly uses the workspace `target` directory. A target
 toolchain and linker must be installed separately. Native acceptance does not certify cross-platform
@@ -507,6 +513,7 @@ repository.
 
 ## Changelog
 
+- 2026-12-22 — The Mac app has an Assistant tab and carries the two programs of the assistant link.
 - 2026-11-11 — Pointed hardware management at Integrations / Physical AI; existing installed
   versions retain compatibility through the web application's former-route redirect.
 - 2026-10-26 — A computer Agora no longer accepts stops both sidecars and says why, instead of retrying for ever;

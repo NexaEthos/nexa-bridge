@@ -12,3 +12,16 @@ pub mod config;
 pub mod doors;
 pub mod run;
 pub mod wake;
+
+/// The program's exit status once the workspace refused the link: a supervisor stops, never restarts it.
+pub const ENDED_EXIT_STATUS: u8 = 77;
+
+/// The link's declaration: a gateway's one actuation, `assistant.wake`.
+#[must_use]
+pub fn declaration() -> serde_json::Value {
+    serde_json::json!({
+        "firmware_version": env!("CARGO_PKG_VERSION"),
+        "platform": {"os": std::env::consts::OS, "arch": std::env::consts::ARCH},
+        "capabilities": [{"name": "assistant.wake", "kind": "actuate", "params": {}}],
+    })
+}

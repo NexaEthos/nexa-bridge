@@ -148,7 +148,7 @@ jobs:
           src="candidate/desktop-${TARGET}/bin"
           mkdir -p "target/${TARGET}/release" crates/desktop/binaries
           install -m 0755 "$src/nexa-desktop" "target/${TARGET}/release/nexa-desktop"
-          for bin in nexa-llm-bridge nexa-llm-connector; do
+          for bin in nexa-llm-bridge nexa-llm-connector nexa-robot nexa-assistant-link; do
             install -m 0755 "$src/$bin-${TARGET}" "crates/desktop/binaries/$bin-${TARGET}"
           done
       - name: The Developer ID identity in a job keychain — re-encoded in the job when macOS cannot read the bundle

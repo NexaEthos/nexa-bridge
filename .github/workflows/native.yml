@@ -154,7 +154,9 @@ jobs:
           case "${{ matrix.target }}" in *-windows-*) ext=".exe" ;; esac
           mkdir -p "$out/bin"
           cp "target/${{ matrix.target }}/release/nexa-desktop$ext" "$out/bin/"
-          for bin in nexa-llm-bridge nexa-llm-connector; do
+          sidecars=(nexa-llm-bridge nexa-llm-connector)
+          case "${{ matrix.target }}" in *-apple-darwin) sidecars+=(nexa-robot nexa-assistant-link) ;; esac
+          for bin in "${sidecars[@]}"; do
             cp "crates/desktop/binaries/$bin-${{ matrix.target }}$ext" "$out/bin/"
           done
           cd "$out"

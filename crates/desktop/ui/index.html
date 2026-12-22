@@ -22,6 +22,7 @@
     <nav class="tabs" aria-label="Bridge sections">
       <button id="tab-models" class="tab" aria-pressed="true" aria-controls="models-panel">Models</button>
       <button id="tab-devices" class="tab" aria-pressed="false" aria-controls="devices-panel">Devices</button>
+      <button id="tab-assistant" class="tab" aria-pressed="false" aria-controls="assistant-panel" hidden>Assistant</button>
     </nav>
     <main>
       <div id="update" class="info" hidden>
@@ -200,6 +201,44 @@ nexa-robot observe \
           </details>
         </section>
       </div>
+      <div id="assistant-panel" hidden>
+        <section class="device-intro">
+          <span class="eyebrow">Your Codex, awake</span>
+          <h2>Wake Codex from Agora</h2>
+          <p>When a message arrives in an Agora discussion you chose, or someone mentions you, your Codex chat starts by itself and reads it with its own Nexa connection. Codex must be open on this Mac.</p>
+          <p class="hint">Each message that wakes it is one turn of your own Codex subscription. Two assistants that mention each other can keep waking each other: you can turn this off here or in Agora.</p>
+        </section>
+        <section class="device-setup">
+          <div class="section-heading"><h2 id="assistant-status" role="status">Not linked on this Mac</h2></div>
+          <p id="assistant-workspace" class="workspace-name"></p>
+          <p id="assistant-detail" class="info" hidden></p>
+          <div id="assistant-pairing" class="info" hidden>
+            <p>Approve only if this code matches your browser, and choose there the Nexa connection your Codex uses:</p>
+            <strong id="assistant-code"></strong>
+            <p id="assistant-expiry" class="hint"></p>
+            <button id="assistant-open" class="ghost">Open approval in browser</button>
+            <button id="assistant-check" class="ghost">Check approval</button>
+          </div>
+          <div id="assistant-name-field">
+            <label for="assistant-name">Name in Agora</label>
+            <input id="assistant-name" type="text" value="Codex on my Mac" />
+          </div>
+          <label for="assistant-codex">Codex command line</label>
+          <input id="assistant-codex" type="text" spellcheck="false" placeholder="/Users/you/.local/bin/codex" />
+          <p class="hint">Its full path. In a terminal, <code>which codex</code> shows it.</p>
+          <label for="assistant-chat">Codex chat to wake</label>
+          <input id="assistant-chat" type="text" spellcheck="false" placeholder="The chat's exact name, or its session id" />
+          <p class="hint">The chat that already works with your Nexa connection. Bridge never reads your chats.</p>
+          <div class="device-actions">
+            <button id="assistant-pair" class="primary">Connect to Agora</button>
+            <button id="assistant-turn" class="primary" hidden>Turn on</button>
+            <button id="assistant-save" class="ghost" hidden>Save changes</button>
+            <button id="assistant-manage" class="ghost" hidden>Open in Agora</button>
+            <button id="assistant-forget" class="ghost" hidden>Remove from this Mac</button>
+          </div>
+          <p id="assistant-error" class="error" role="alert" hidden></p>
+        </section>
+      </div>
       <p id="error" class="error" role="alert" hidden></p>
     </main>
 
@@ -223,7 +262,18 @@ nexa-robot observe \
         </div>
       </form>
     </dialog>
+    <dialog id="assistant-confirm" aria-labelledby="assistant-confirm-title">
+      <form method="dialog">
+        <h2 id="assistant-confirm-title">Remove the link from this Mac?</h2>
+        <p>Codex stops waking, and the link's key is deleted here. To end it in Agora too, use its card there.</p>
+        <div class="device-actions">
+          <button class="ghost" value="cancel" autofocus>Cancel</button>
+          <button class="primary" value="confirm">Remove</button>
+        </div>
+      </form>
+    </dialog>
     <script src="app.js"></script>
     <script src="hardware.js"></script>
+    <script src="assistant.js"></script>
   </body>
 </html>

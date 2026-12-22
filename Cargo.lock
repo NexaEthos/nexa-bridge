@@ -2533,6 +2533,7 @@ dependencies = [
  "futures-util",
  "getrandom 0.4.4",
  "keyring",
+ "nexa-assistant-link",
  "nexa-build-info",
  "nexa-link",
  "nexa-robot",

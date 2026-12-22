@@ -1,0 +1,11 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "externalBin": [
+      "binaries/nexa-llm-bridge",
+      "binaries/nexa-llm-connector",
+      "binaries/nexa-robot",
+      "binaries/nexa-assistant-link"
+    ]
+  }
+}

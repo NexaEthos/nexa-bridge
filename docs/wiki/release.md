@@ -67,7 +67,7 @@ Runs on a pushed tag `vX.Y.Z` (or `vX.Y.Z-N`). Three jobs:
   run with the reason.
 - **`build`** — the [native matrix](development.md#native-matrix), called as a reusable workflow: the
   same jobs, the same artifacts, one build. Beside each desktop bundle the matrix stores the **compiled
-  bytes** (`bin/nexa-desktop`, the two sidecars) so the signing stage can sign and re-wrap them without
+  bytes** (`bin/nexa-desktop`, the sidecars: two, four on a Mac) so the signing stage can sign and re-wrap them without
   compiling again.
 - **`candidate`** — downloads every target, drops the compiled-only Windows ARM64 CLI (not a supported
   platform; it stays a matrix artifact), writes `candidate.json` (tag, commit, run id, workflow), generates

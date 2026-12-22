@@ -12,10 +12,10 @@ use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 
 pub const BRIDGE: &str = "nexa-llm-bridge";
 pub const CONNECTOR: &str = "nexa-llm-connector";
-const BACKOFF: [u64; 5] = [1, 2, 5, 10, 30];
+pub const BACKOFF: [u64; 5] = [1, 2, 5, 10, 30];
 const TUNNEL_FRESHNESS: Duration = Duration::from_mins(1);
 // A sidecar that ran this long before dying starts the backoff ladder again from the bottom.
-const HEALTHY_RUN: Duration = Duration::from_mins(1);
+pub const HEALTHY_RUN: Duration = Duration::from_mins(1);
 // The grace between SIGTERM and the kill exists only where SIGTERM does.
 #[cfg(unix)]
 const STOP_GRACE: Duration = Duration::from_secs(3);
@@ -571,7 +571,7 @@ impl Supervisor {
 }
 
 /// Ask first (SIGTERM, so the bridge drains), kill after the grace period; Windows has no SIGTERM.
-fn terminate(service: &'static str, child: CommandChild) -> Option<String> {
+pub fn terminate(service: &'static str, child: CommandChild) -> Option<String> {
     #[cfg(unix)]
     {
         use nix::sys::signal::{Signal, kill};
@@ -602,7 +602,7 @@ fn terminate(service: &'static str, child: CommandChild) -> Option<String> {
 }
 
 /// The last non-empty stderr line, trimmed to 200 characters — the bind error a bridge dies with.
-fn last_line(bytes: &[u8]) -> Option<String> {
+pub fn last_line(bytes: &[u8]) -> Option<String> {
     let text = String::from_utf8_lossy(bytes);
     let line = text
         .lines()
