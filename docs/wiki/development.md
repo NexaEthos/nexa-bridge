@@ -18,7 +18,6 @@ cargo clippy --all-targets --all-features --locked -- \
 cargo test --all-targets --all-features --locked
 cargo build --workspace --release --locked
 node --check crates/desktop/ui/app.js
-python3 .github/scripts/verify_glib_backport.py
 cargo deny --all-features --locked check -D warnings
 ```
 
@@ -40,8 +39,7 @@ fails. That is deliberate: every licence is vetted before it ships in a binary.
 ## Native matrix {#native-matrix}
 
 [`.github/workflows/native.yml`](../../.github/workflows/native.yml) runs on every push to `main`, on pull
-requests that touch the crates, vendored source, Cargo configuration, lockfile or backport verifier,
-and by hand. It is the proof per operating system that the
+requests that touch the crates, Cargo configuration or lockfile, and by hand. It is the proof per operating system that the
 Ubuntu gate cannot give — the `cfg(unix)` and `cfg(windows)` halves of the supervisor, the musl static
 binaries, the bundles — and it produces the **unsigned** candidate artifacts a release starts from.
 
@@ -66,7 +64,6 @@ compiled bytes travel beside each bundle in `bin/` for that. Official builds car
 on that runner; the acceptance of a platform — the tray, autostart, the keystore, pairing in a browser — is
 recorded in [desktop.md](desktop.md#platform-matrix) only after a person ran it there.
 
-Linux desktop jobs also run the optimized [GLib iterator regression](glib-backport.md) before bundling.
 Checksums use null-delimited paths throughout collection because desktop bundle names can contain spaces.
 
 ## Working from an issue to a pull request
@@ -140,8 +137,6 @@ The compatibility re-export in webpki-roots is recognized by cargo-deny without 
 The unmaintained-crate policy checks workspace dependencies; Tauri's Linux GTK3 bindings
 carry upstream unmaintained notices with no safe upgrade. This is distinct from vulnerabilities:
 vulnerability, yanked-crate and explicitly enabled transitive unsound checks have no ignored IDs.
-The [GLib backport](glib-backport.md) fixes the GTK-compatible dependency and verifies its vendored
-source before the advisory scan; a green scan alone does not verify a local source's content.
 The duplicate exception does not broaden the unmaintained policy.
 
 The existing license list includes the CA bundle's CDLA-Permissive-2.0 data license and MPL-2.0
@@ -192,6 +187,8 @@ it?* If not, it belongs in a private repo.
 
 ## Changelog
 
+- 2026-12-22 — The GLib backport is removed: Tauri 2.13's GTK chain uses upstream GLib 0.22, which carries the fix of
+  RUSTSEC-2024-0429. The transitive unsound check stays on.
 - 2026-10-17 — Added the contributor branch/review workflow and hardware acceptance requirements;
   distinguished device discovery, pure tests and live transport evidence.
 - 2026-10-08 — The native matrix is callable by the release candidate and stores the compiled bytes beside

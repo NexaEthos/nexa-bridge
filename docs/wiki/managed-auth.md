@@ -92,7 +92,7 @@ Absent = leave the stored secret untouched; empty string = clear it.
 Scan the default ports of the runtimes a desktop user is likely to already have running.
 Probe one address the user typed, so a non-default port is still one click to verify.
 Tray "Connect"/"Disconnect".
-reqwest is built with rustls-no-provider — install ring before any client exists.
+reqwest is built with rustls-no-provider — install the TLS provider before any client exists.
 Second launch (or a deep link) raises the running instance instead of starting a rival.
 Auto-connect when the config is already complete, so a login start needs no click.
 Closing the panel hides it: this is a tray app, the window is not the app.
@@ -112,7 +112,7 @@ Deleting a missing entry is not a failure — the desired end state is "absent".
 ### crates/connector/src/main.rs
 
 RFC 7230 §6.1 — must not be forwarded in either direction.
-reqwest is built with rustls-no-provider — install ring before any client exists.
+reqwest is built with rustls-no-provider — install the TLS provider before any client exists.
 Config-governed: a non-streaming completion yields no bytes until generation ends,
 so this must outlast the slowest healthy generation (see Config docs).
 A clean close is an ingress recycling the WS — routine, not an alarm.
