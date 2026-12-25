@@ -48,7 +48,8 @@ macOS alone, because v1 wakes Codex on a Mac; the Mac bundle carries `nexa-robot
 its two other sidecars.
 
 1. **Pair.** The panel writes the declaration, runs `nexa-robot pair-declared` and opens the approval page. The
-   person approves in the browser and chooses the MCP connection; the app never approves anything.
+   person approves in the browser and chooses the MCP connection; the app never approves anything. The link has an
+   Agora address of its own, the models' one to begin with, so it can lead to another Agora than the models do.
 2. **Choose.** The Codex program and the chat to wake. The app checks that the program exists and that the chat is
    named on one line.
 3. **Run.** Once the approval is there the app starts the link and keeps it running, again at the next start of the

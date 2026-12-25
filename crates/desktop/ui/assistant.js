@@ -7,7 +7,6 @@
   let busy = false;
   let changed = false;
   let state = null;
-  let origins = { api: "", approval: "" };
 
   function error(message) {
     el("assistant-error").textContent = message;
@@ -81,12 +80,13 @@
   const choice = () => ({ codex: el("assistant-codex").value.trim(), chat: el("assistant-chat").value.trim() });
 
   el("assistant-pair").addEventListener("click", () => operation(async () => {
-    if (!origins.api) throw new Error("Enter your Agora address in Models, under advanced settings, then come back.");
+    const [api, approval] = [el("assistant-api").value.trim(), el("assistant-approval").value.trim()];
+    if (!api) throw new Error("Enter your Agora address before connecting.");
     const label = el("assistant-name").value.trim();
     const { codex, chat } = choice();
     if (!label || !codex || !chat) throw new Error("Enter a name, where Codex is and the chat to wake.");
     render(await invoke("assistant_begin", {
-      request: { api_origin: origins.api, approval_origin: origins.approval, label, codex, chat },
+      request: { api_origin: api, approval_origin: approval, label, codex, chat },
     }), true);
   }));
   el("assistant-save").addEventListener("click", () => operation(async () => {
@@ -106,7 +106,10 @@
 
   async function read(fill) {
     const { settings } = await invoke("get_state");
-    origins = { api: settings.agora_url, approval: settings.approval_url };
+    if (!el("assistant-api").value) {
+      el("assistant-api").value = settings.agora_url;
+      el("assistant-approval").value = settings.approval_url;
+    }
     render(await invoke("assistant_state"), fill);
   }
 

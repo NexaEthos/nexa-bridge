@@ -222,6 +222,14 @@ nexa-robot observe \
           <div id="assistant-name-field">
             <label for="assistant-name">Name in Agora</label>
             <input id="assistant-name" type="text" value="Codex on my Mac" />
+            <details class="hardware-link-details">
+              <summary>Agora address</summary>
+              <label for="assistant-api">Agora API origin</label>
+              <input id="assistant-api" type="url" spellcheck="false" placeholder="https://agora.example.com" />
+              <label for="assistant-approval">Browser approval origin</label>
+              <input id="assistant-approval" type="url" spellcheck="false" placeholder="Same origin as the API" />
+              <p class="hint">Supplied by your installer. Change it only to link this Mac to another Agora you trust; your models stay where they are.</p>
+            </details>
           </div>
           <label for="assistant-codex">Codex command line</label>
           <input id="assistant-codex" type="text" spellcheck="false" placeholder="/Users/you/.local/bin/codex" />
