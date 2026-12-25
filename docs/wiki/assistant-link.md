@@ -54,6 +54,8 @@ its two other sidecars.
 3. **Run.** Once the approval is there the app starts the link and keeps it running, again at the next start of the
    app. The panel's switch is the computer's own: Agora's switch for the link stays off until the person turns it on
    there, and no wake arrives before that.
+4. **Manage.** **Open in Agora** opens `/integrations/assistant` on the approval origin: the computers linked, each
+   with the page where the person turns it on and says what wakes Codex.
 
 The app's settings live in `assistant/` under its configuration directory, readable by their owner alone. The app
 holds the link's stdin (`ASSISTANT_LINK_SUPERVISOR_PIPE=true`), so the link stops with the app however the app ends.
@@ -80,6 +82,7 @@ two minutes is reported failed. With Codex closed the message waits in Agora; th
 
 ## Changelog
 
+- 2026-12-25 — The app's button opens the page of the computers linked, `/integrations/assistant`.
 - 2026-12-22 — The Mac app pairs, configures and runs the link. A refusal the person must resolve ends the link
   instead of being asked again every minute; a thread may be given by its exact name.
 - 2026-12-14 — The link: `declaration` and `run`, over the Bridge's wake doors (Agora's assistant-wake design, Max's

@@ -553,7 +553,7 @@ async fn perform(
             write(&dir, RECORD, &record)?;
         }
         Action::Manage => {
-            let url = format!("{}/integrations", record.approval_origin);
+            let url = format!("{}/integrations/assistant", record.approval_origin);
             context.app.opener().open_url(url, None::<&str>)?;
         }
         Action::Forget => {
