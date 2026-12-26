@@ -72,15 +72,21 @@ jobs:
           import subprocess
           import tomllib
 
-          internal = {"crates/desktop/Cargo.toml": ["nexa-robot", "nexa-link"], "crates/connector/Cargo.toml": ["nexa-link"]}
+          mac = 'cfg(target_os = "macos")'
+          internal = {
+              "crates/desktop/Cargo.toml": [(None, "nexa-robot"), (None, "nexa-link"), (mac, "nexa-assistant-link")],
+              "crates/connector/Cargo.toml": [(None, "nexa-link")],
+          }
           for path, names in internal.items():
               before = tomllib.loads(subprocess.check_output(["git", "show", f"HEAD:{path}"], text=True))
               after = tomllib.loads(pathlib.Path(path).read_text())
               expected = copy.deepcopy(before)
-              for name in names:
-                  expected["dependencies"][name]["version"] = os.environ["VERSION"]
+              for target, name in names:
+                  table = expected["target"][target] if target else expected
+                  table["dependencies"][name]["version"] = os.environ["VERSION"]
               if after != before and after != expected:
-                  raise SystemExit(f"::error::unexpected change in {path}; only {', '.join(names)} may follow the release")
+                  told = ", ".join(name for _, name in names)
+                  raise SystemExit(f"::error::unexpected change in {path}; only {told} may follow the release")
           PY
       - name: The changelog section — Unreleased becomes the version, dated today
         run: |

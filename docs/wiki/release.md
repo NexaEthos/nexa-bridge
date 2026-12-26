@@ -43,9 +43,9 @@ already has a changelog section, and an empty
 `## [Unreleased]`; it sets the workspace version with `cargo set-version` (cargo-edit) when the version
 changes, renames `## [Unreleased]` into `## [X.Y.Z] - <date>` under a fresh empty one, and refuses any
 change outside `Cargo.toml`, `Cargo.lock`, `CHANGELOG.md`, `crates/desktop/Cargo.toml` and
-`crates/connector/Cargo.toml`. The desktop manifest may only follow the new version of its internal `nexa-robot` and
-`nexa-link` dependencies, the connector's only that of `nexa-link`; a semantic comparison rejects other changes. Its
-second job automatically reads those five files, preserving the nested
+`crates/connector/Cargo.toml`. The desktop manifest may only follow the new version of its internal `nexa-robot`,
+`nexa-link` and, on a Mac, `nexa-assistant-link` dependencies, the connector's only that of `nexa-link`; a semantic
+comparison rejects other changes. Its second job automatically reads those five files, preserving the nested
 manifest path, and writes **one commit through the GitHub API** (GitHub signs it) on
 `release/vX.Y.Z`, then opens the pull request with the changelog section as its body. The token is the
 **Nexa Bridge Release** GitHub App's, minted for the job: a pull request or a tag made with the workflow's
@@ -274,6 +274,8 @@ ambiguous match fails before publication, preserving the candidate-to-release ma
 
 ## Changelog
 
+- 2026-12-26 — *Release prepare* knows the desktop's third internal dependency, `nexa-assistant-link`, which only a Mac
+  has: without it the check of the manifests refuses the next version.
 - 2026-10-26 — One release approval (Max: the clicks were too many). The updater bundles are signed inside
   the approved signing stage (a new `sign-linux` job for the Linux packages) and `publish` holds no secret,
   verifying each signature against the app's key instead; the version pull request merges itself once CI
