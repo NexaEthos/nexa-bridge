@@ -7,6 +7,8 @@ lives in the wiki pages under `docs/wiki/`.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-26
+
 ### Added
 
 - `nexa-robot wakes`, `wake-taken` and `wake-outcome` carry an assistant link's wakes: two integers each, the
