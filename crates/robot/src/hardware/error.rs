@@ -36,10 +36,7 @@ pub enum Error {
     #[error("{0}")]
     Contract(&'static str),
     /// The platform refused this operation.
-    #[error(
-        "Hardware API returned HTTP {status}{}; check the issuer, device approval and revocation state; pending observations are retained",
-        .refusal.as_ref().map_or_else(String::new, Refusal::suffix)
-    )]
+    #[error("{}", refused(*.status, .refusal.as_ref()))]
     Http {
         /// HTTP status returned by the platform.
         status: u16,
@@ -105,13 +102,19 @@ impl Refusal {
         let code = code.map(printable).filter(|code| !code.is_empty());
         Some(Self { code, detail })
     }
+}
 
-    fn suffix(&self) -> String {
-        self.code.as_ref().map_or_else(
-            || format!(": {}", self.detail),
-            |code| format!(" ({code}): {}", self.detail),
-        )
-    }
+/// The platform's own sentence, which names the way out; what to check only when it gave none.
+fn refused(status: u16, refusal: Option<&Refusal>) -> String {
+    let Some(Refusal { code, detail }) = refusal else {
+        return format!(
+            "Agora answered HTTP {status} and gave no reason. Check the Agora address, and in Agora whether this link was approved or removed. Nothing waiting to be sent is lost"
+        );
+    };
+    code.as_ref().map_or_else(
+        || format!("{detail} (Agora, HTTP {status})"),
+        |code| format!("{detail} (Agora, HTTP {status}, {code})"),
+    )
 }
 
 /// Server text reaches an operator's terminal: control characters are dropped, never interpreted.
@@ -170,16 +173,25 @@ mod tests {
                 br#"{"detail":{"code":"device_not_approved","detail":"Approve it first"}}"#,
             ),
         };
-        assert!(error.to_string().starts_with(
-            "Hardware API returned HTTP 409 (device_not_approved): Approve it first;"
-        ));
+        assert_eq!(
+            error.to_string(),
+            "Approve it first (Agora, HTTP 409, device_not_approved)"
+        );
+        let expired = Error::Http {
+            status: 410,
+            refusal: Refusal::parse(br#"{"detail":"Pairing expired; start linking again"}"#),
+        };
+        assert_eq!(
+            expired.to_string(),
+            "Pairing expired; start linking again (Agora, HTTP 410)"
+        );
         let bare = Error::Http {
             status: 502,
             refusal: None,
         };
         assert!(
             bare.to_string()
-                .starts_with("Hardware API returned HTTP 502;")
+                .starts_with("Agora answered HTTP 502 and gave no reason.")
         );
     }
 

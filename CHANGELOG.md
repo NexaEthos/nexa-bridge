@@ -15,14 +15,16 @@ lives in the wiki pages under `docs/wiki/`.
   with Codex's own CLI (`codex queue`, separate arguments, no shell, a fixed text with the two integers), then
   reports what Codex answered. It reads nothing of Agora and holds no MCP token.
 - The Mac app has an Assistant tab that pairs the assistant link, lists the Codex chats to choose the one to wake, and
-  runs the link while the app is open. It finds Codex's command line by itself, inside the ChatGPT app too. The Mac
-  bundle now includes `nexa-robot` and `nexa-assistant-link`.
+  runs the link while the app is open. It finds Codex's command line by itself, inside the ChatGPT app too. It says
+  apart that Bridge listens and whether the wake is on in Agora, and asks for a new code when one expired, keeping the
+  chat and the address. The Mac bundle now includes `nexa-robot` and `nexa-assistant-link`.
 
 ### Changed
 
 - When Agora does not answer in time, `nexa-robot` and the app say so, apart from an address that cannot be reached and
   from an answer that is not Agora's, and name the firewall that may be waiting for a person to allow the program. The
-  words no longer speak of observations while a computer is being linked.
+  words no longer speak of observations while a computer is being linked. A refusal is told in Agora's own words, with
+  what to check only when Agora gave none.
 
 ### Fixed
 

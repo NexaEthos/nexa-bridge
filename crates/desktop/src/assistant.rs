@@ -6,8 +6,9 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result, ensure};
+use nexa_assistant_link::wake::Agora;
 use nexa_assistant_link::{ENDED_EXIT_STATUS, chats, config, declaration};
-use nexa_robot::hardware::{self, DeclaredClass, Pairing, Source};
+use nexa_robot::hardware::{self, DeclaredClass, Device, Pairing, Source};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter as _, Manager as _, State};
 use tauri_plugin_opener::OpenerExt as _;
@@ -23,6 +24,7 @@ const RECORD: &str = "assistant.json";
 const STATE: &str = "link.json";
 const DECLARATION: &str = "declaration.json";
 const CONFIG: &str = "config.json";
+const CODE_ENDED: &str = "This code can no longer be approved: it expired, or was refused in Agora. Ask for a new code: your chat and the addresses stay as they are";
 
 /// The link's lock and its one process; `generation` tells a watcher that its process was replaced.
 #[derive(Default)]
@@ -36,6 +38,8 @@ pub struct Assistant {
 struct Process {
     generation: u64,
     child: Option<CommandChild>,
+    /// What Agora last said to this process of the link; nothing until it says it.
+    agora: Option<Agora>,
     detail: Option<String>,
 }
 
@@ -64,6 +68,7 @@ pub struct View {
     workspace: Option<String>,
     on: bool,
     up: bool,
+    agora: Option<Agora>,
     detail: Option<String>,
 }
 
@@ -88,6 +93,7 @@ pub struct Choice {
 pub enum Action {
     Check,
     OpenApproval,
+    NewCode,
     TurnOn,
     TurnOff,
     Manage,
@@ -189,7 +195,11 @@ impl Assistant {
 
     fn view(&self, record: Option<Record>) -> Result<View> {
         let process = self.process()?;
-        let (up, detail) = (process.child.is_some(), process.detail.clone());
+        let (up, agora, detail) = (
+            process.child.is_some(),
+            process.agora,
+            process.detail.clone(),
+        );
         drop(process);
         Ok(match record {
             Some(record) => View {
@@ -202,6 +212,7 @@ impl Assistant {
                 workspace: record.workspace,
                 on: record.on,
                 up,
+                agora,
                 detail,
             },
             None => View {
@@ -214,6 +225,7 @@ impl Assistant {
                 workspace: None,
                 on: false,
                 up,
+                agora,
                 detail,
             },
         })
@@ -223,6 +235,7 @@ impl Assistant {
     fn halt(&self) -> Result<()> {
         let mut process = self.process()?;
         process.generation += 1;
+        process.agora = None;
         process.detail = None;
         let child = process.child.take();
         drop(process);
@@ -237,7 +250,16 @@ impl Assistant {
             && process.generation == generation
         {
             process.child = None;
+            process.agora = None;
             process.detail = Some(detail);
+        }
+    }
+
+    fn hear(&self, generation: u64, agora: Agora) {
+        if let Ok(mut process) = self.process()
+            && process.generation == generation
+        {
+            process.agora = Some(agora);
         }
     }
 }
@@ -315,6 +337,13 @@ async fn watch(app: &AppHandle, generation: u64) {
                 publish(app);
                 while let Some(event) = events.recv().await {
                     match event {
+                        CommandEvent::Stdout(bytes) => match serde_json::from_slice(&bytes) {
+                            Ok(agora) => {
+                                link.hear(generation, agora);
+                                publish(app);
+                            }
+                            Err(error) => tracing::warn!(%error, "the link said no word known"),
+                        },
                         CommandEvent::Stderr(bytes) => said = last_line(&bytes).or(said),
                         CommandEvent::Error(error) => said = Some(error),
                         CommandEvent::Terminated(end) => {
@@ -468,14 +497,81 @@ async fn begin(context: &DesktopContext, request: Begin) -> Result<Record> {
             return Err(error.into());
         }
     };
+    await_approval(context, approval, request.choice, &pairing)
+}
+
+/// Keep the code Agora gave and open its page in the browser.
+fn await_approval(
+    context: &DesktopContext,
+    approval: String,
+    choice: Choice,
+    pairing: &Pairing,
+) -> Result<Record> {
     pairing.approval_uri(&approval)?;
-    let record = pending(approval, request.choice, &pairing, now()?);
-    write(&dir, RECORD, &record)?;
+    let record = pending(approval, choice, pairing, now()?);
+    write(&home(context), RECORD, &record)?;
     context
         .app
         .opener()
         .open_url(&pairing.verification_uri, None::<&str>)?;
     Ok(record)
+}
+
+/// What became of the code the person was asked to approve.
+#[derive(Debug, PartialEq, Eq)]
+enum Approval {
+    Given { workspace: String },
+    Awaited,
+    Ended,
+}
+
+/// Agora forgets a code that expired (410) or was refused there (401): only another code can be approved.
+fn approval(answer: Result<Device, hardware::Error>) -> Result<Approval> {
+    match answer {
+        Ok(device) if device.status == "active" => Ok(Approval::Given {
+            workspace: device
+                .tenant_slug
+                .context("The approved link names no workspace")?,
+        }),
+        Ok(_) => Ok(Approval::Awaited),
+        Err(hardware::Error::Http {
+            status: 401 | 410, ..
+        }) => Ok(Approval::Ended),
+        Err(error) => Err(error.into()),
+    }
+}
+
+/// The link is approved: it is on, and its process starts.
+fn approved(context: &DesktopContext, record: Record, workspace: String) -> Result<Record> {
+    let record = Record {
+        code: None,
+        verification_uri: None,
+        expires_at: None,
+        workspace: Some(workspace),
+        on: true,
+        ..record
+    };
+    write(&home(context), RECORD, &record)?;
+    start(&context.app, &record)?;
+    Ok(record)
+}
+
+/// Another code for the same Agora, name and chat; an approval given meanwhile is taken instead.
+async fn new_code(context: &DesktopContext, record: Record) -> Result<Record> {
+    ensure!(record.workspace.is_none(), "This link is already approved");
+    let dir = home(context);
+    let state = dir.join(STATE);
+    if let Approval::Given { workspace } = approval(hardware::device(&state).await)? {
+        return approved(context, record, workspace);
+    }
+    write(&dir, DECLARATION, &declaration())?;
+    let pairing = hardware::pair_again(&state, &record.approval_origin).await?;
+    let choice = Choice {
+        codex: record.codex,
+        chat: record.chat,
+        chat_title: record.chat_title,
+    };
+    await_approval(context, record.approval_origin, choice, &pairing)
 }
 
 fn pending(approval: String, choice: Choice, pairing: &Pairing, now: u64) -> Record {
@@ -551,30 +647,20 @@ async fn perform(
     let mut record = load(&dir)?.context("Pair the assistant link first")?;
     match action {
         Action::Check => {
-            let device = hardware::device(&dir.join(STATE)).await?;
-            ensure!(
-                device.status == "active",
-                "Waiting for your approval in the browser; check the code there matches"
-            );
-            let workspace = device
-                .tenant_slug
-                .context("The approved link names no workspace")?;
-            record = Record {
-                code: None,
-                verification_uri: None,
-                expires_at: None,
-                workspace: Some(workspace),
-                on: true,
-                ..record
-            };
-            write(&dir, RECORD, &record)?;
-            start(&context.app, &record)?;
+            let answer = hardware::device(&dir.join(STATE)).await;
+            match approval(answer)? {
+                Approval::Given { workspace } => record = approved(context, record, workspace)?,
+                Approval::Awaited => anyhow::bail!(
+                    "Waiting for your approval in the browser; check the code there matches"
+                ),
+                Approval::Ended => anyhow::bail!(CODE_ENDED),
+            }
         }
         Action::OpenApproval => {
             let now = now()?;
             ensure!(
                 record.expires_at.is_some_and(|expiry| now < expiry),
-                "The approval expired; remove this link and pair it again"
+                CODE_ENDED
             );
             let uri = record
                 .verification_uri
@@ -582,6 +668,7 @@ async fn perform(
                 .context("No approval is pending")?;
             context.app.opener().open_url(uri, None::<&str>)?;
         }
+        Action::NewCode => record = new_code(context, record).await?,
         Action::TurnOn => {
             start(&context.app, &record)?;
             record.on = true;
@@ -667,6 +754,56 @@ mod tests {
         assert!(check_choice(Path::new("codex"), "x").is_err());
         assert!(check_choice(Path::new("/nowhere/codex"), "x").is_err());
         assert!(check_choice(Path::new("/bin/ls"), "").is_err());
+    }
+
+    fn answered(status: &str, workspace: Option<&str>) -> Result<Device, hardware::Error> {
+        Ok(serde_json::from_value(serde_json::json!({
+            "id": "a-device",
+            "status": status,
+            "device_class": "gateway",
+            "tenant_slug": workspace,
+        }))?)
+    }
+
+    fn refused(status: u16) -> Result<Device, hardware::Error> {
+        Err(hardware::Error::Http {
+            status,
+            refusal: None,
+        })
+    }
+
+    #[test]
+    fn a_code_that_ended_is_told_from_one_that_waits_and_from_an_agora_that_fails() -> Result<()> {
+        assert_eq!(
+            approval(answered("active", Some("mine")))?,
+            Approval::Given {
+                workspace: "mine".into()
+            }
+        );
+        assert_eq!(approval(answered("pending", None))?, Approval::Awaited);
+        assert_eq!(approval(refused(410))?, Approval::Ended);
+        assert_eq!(approval(refused(401))?, Approval::Ended);
+        assert!(approval(refused(502)).is_err());
+        assert!(approval(Err(hardware::Error::TimedOut)).is_err());
+        assert!(approval(answered("active", None)).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn what_agora_said_belongs_to_the_process_that_heard_it() -> Result<()> {
+        let link = Assistant::default();
+        let shown = |link: &Assistant| link.view(None).map(|view| view.agora);
+        assert_eq!(shown(&link)?, None);
+        link.hear(0, Agora::Off);
+        assert_eq!(shown(&link)?, Some(Agora::Off));
+        link.halt()?;
+        assert_eq!(shown(&link)?, None);
+        link.hear(0, Agora::On);
+        assert_eq!(shown(&link)?, None);
+        link.hear(1, Agora::On);
+        link.note(1, "it stopped".into());
+        assert_eq!(shown(&link)?, None);
+        Ok(())
     }
 
     #[test]

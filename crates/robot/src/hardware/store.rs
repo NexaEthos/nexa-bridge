@@ -60,6 +60,12 @@ pub fn remove(path: &Path) -> Result<(), Error> {
     sync_directory(path)
 }
 
+pub fn replace(next: &Path, path: &Path) -> Result<(), Error> {
+    check_file(next)?;
+    std::fs::rename(next, path)?;
+    sync_directory(path)
+}
+
 fn sync_directory(path: &Path) -> Result<(), Error> {
     let parent = path.parent().ok_or(Error::Contract(
         "Use a state file inside a private directory",
@@ -166,6 +172,11 @@ mod tests {
         write_new(&path, &state)?;
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644))?;
         assert!(read::<State>(&path).is_err());
+        let next = sibling(&path, ".next.json");
+        write_new(&next, &serde_json::json!({"proof": "new"}))?;
+        replace(&next, &path)?;
+        assert_eq!(read::<serde_json::Value>(&path)?["proof"], "new");
+        assert!(!next.try_exists()?);
         std::fs::remove_dir_all(dir)?;
         Ok(())
     }
