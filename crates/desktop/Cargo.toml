@@ -35,12 +35,12 @@ sha2.workspace = true
 tauri-plugin-opener = "2.7.3"
 nexa-tunnel-protocol = { path = "../protocol" }
 tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["rustls-tls"] }
-nexa-robot = { version = "1.3.0", path = "../robot" }
-nexa-link = { version = "1.3.0", path = "../link" }
+nexa-robot = { version = "1.4.0", path = "../robot" }
+nexa-link = { version = "1.4.0", path = "../link" }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 keyring = { version = "4.2.0", features = ["apple-native-keyring-store"] }
-nexa-assistant-link = { version = "1.3.0", path = "../assistant-link" }
+nexa-assistant-link = { version = "1.4.0", path = "../assistant-link" }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 keyring = { version = "4.2.0", features = ["windows-native-keyring-store"] }
