@@ -364,6 +364,8 @@ fn main() -> anyhow::Result<()> {
             #[cfg(target_os = "macos")]
             assistant::assistant_state,
             #[cfg(target_os = "macos")]
+            assistant::assistant_chats,
+            #[cfg(target_os = "macos")]
             assistant::assistant_begin,
             #[cfg(target_os = "macos")]
             assistant::assistant_action,

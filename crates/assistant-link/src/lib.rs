@@ -7,6 +7,7 @@
 #![deny(warnings, rust_2018_idioms, rust_2021_compatibility)]
 #![warn(missing_docs, missing_debug_implementations)]
 
+pub mod chats;
 pub mod codex;
 pub mod config;
 pub mod doors;
