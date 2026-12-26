@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use crate::config::Config;
 use crate::doors::{self, Door};
-use crate::wake::{self, Wake};
+use crate::wake::{self, Agora, Wake};
 use crate::{codex, wake::Outcome};
 
 /// The workspace's longest long poll, in seconds.
@@ -77,15 +77,40 @@ async fn handle(config: &Config, wake: &Wake) -> Result<()> {
     Ok(())
 }
 
+/// What Agora says of the link, told once each time it changes.
+struct Said<T> {
+    now: Option<Agora>,
+    tell: T,
+}
+
+impl<T: FnMut(Agora)> Said<T> {
+    fn hear(&mut self, agora: Agora) {
+        if self.now.replace(agora) != Some(agora) {
+            (self.tell)(agora);
+        }
+    }
+
+    /// The first ask, and the first after a silence, wait for nothing: what Agora says is known at once.
+    const fn wait(&self) -> u64 {
+        match self.now {
+            Some(Agora::On | Agora::Off) => WAIT_SECONDS,
+            Some(Agora::NoAnswer) | None => 0,
+        }
+    }
+}
+
 /// One long poll after another, each wake handled once, until the workspace refuses the link: its words are returned.
-pub async fn run(config: &Config) -> String {
+/// `tell` hears what Agora says of the link, each time it changes.
+pub async fn run(config: &Config, tell: impl FnMut(Agora) + Send) -> String {
     let mut handled: HashSet<String> = HashSet::new();
     let mut failures = 0_u32;
+    let mut said = Said { now: None, tell };
     loop {
-        match doors::wakes(config, WAIT_SECONDS).await {
+        match doors::wakes(config, said.wait()).await {
             Ok(Door::Answer(answer)) => match wake::parse(&answer) {
                 Ok(read) => {
                     failures = 0;
+                    said.hear(read.agora);
                     for wake in read.wakes {
                         if handled.contains(&wake.wake_id) {
                             continue;
@@ -102,6 +127,7 @@ pub async fn run(config: &Config) -> String {
                 }
                 Err(error) => {
                     failures += 1;
+                    said.hear(Agora::NoAnswer);
                     tracing::warn!(%error, "the wakes door answered out of shape");
                     tokio::time::sleep(transport_rest(failures)).await;
                 }
@@ -111,12 +137,14 @@ pub async fn run(config: &Config) -> String {
                 Refused::Wait(rest) => tokio::time::sleep(rest).await,
                 Refused::Unavailable => {
                     failures += 1;
+                    said.hear(Agora::NoAnswer);
                     tracing::warn!(%refusal, "the workspace cannot answer now; the link rests, then asks again");
                     tokio::time::sleep(transport_rest(failures)).await;
                 }
             },
             Err(error) => {
                 failures += 1;
+                said.hear(Agora::NoAnswer);
                 tracing::warn!(%error, "the wakes door failed; the link rests, then asks again");
                 tokio::time::sleep(transport_rest(failures)).await;
             }
@@ -126,7 +154,7 @@ pub async fn run(config: &Config) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Refused, refused, transport_rest, words};
+    use super::{Agora, Refused, Said, refused, transport_rest, words};
     use serde_json::json;
     use std::time::Duration;
 
@@ -147,6 +175,33 @@ mod tests {
             refused(&json!({"refused": {"status": 503}})),
             Refused::Unavailable
         );
+    }
+
+    #[test]
+    fn what_agora_says_is_told_once_and_asked_without_waiting_until_it_is_known() {
+        let mut told = Vec::new();
+        let mut said = Said {
+            now: None,
+            tell: |agora| told.push(agora),
+        };
+        let mut waits = vec![said.wait()];
+        for agora in [
+            Agora::Off,
+            Agora::Off,
+            Agora::On,
+            Agora::NoAnswer,
+            Agora::NoAnswer,
+            Agora::On,
+        ] {
+            said.hear(agora);
+            waits.push(said.wait());
+        }
+        assert_eq!(
+            told,
+            [Agora::Off, Agora::On, Agora::NoAnswer, Agora::On],
+            "each change once"
+        );
+        assert_eq!(waits, [0, 30, 30, 30, 0, 0, 30]);
     }
 
     #[test]

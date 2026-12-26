@@ -46,7 +46,23 @@
     if (!state.paired) return "Not linked on this Mac";
     if (!state.workspace) return "Waiting for your approval in the browser";
     if (!state.on) return "Off on this Mac";
-    return state.up ? "On: waiting for messages from Agora" : "Starting…";
+    if (!state.up) return "Starting…";
+    return {
+      on: "Listening: the wake is on in Agora",
+      off: "Listening, but the wake is off in Agora",
+      no_answer: "Agora is not answering: Bridge keeps trying",
+    }[state.agora] ?? "Asking Agora…";
+  }
+
+  // What the switch in Agora means for the chat; its page opens in a new browser tab, which may ask for a sign-in.
+  function meaning() {
+    if (!state.workspace) return "";
+    const said = state.up && {
+      on: "A mention of you, or a message in a discussion you chose, wakes this chat.",
+      off: "Nothing wakes this chat until you turn the wake on in Agora.",
+    }[state.agora];
+    const page = "Open in Agora shows the switch and the discussions; your browser may ask you to sign in first.";
+    return said ? `${said} ${page}` : page;
   }
 
   const short = (title) => (title.length > 60 ? `${title.slice(0, 60)}…` : title);
@@ -103,8 +119,8 @@
   function render(next, fill) {
     state = next;
     el("assistant-status").textContent = headline();
-    el("assistant-workspace").textContent = state.workspace
-      ? `Workspace: ${state.workspace}. In Agora you turn the link on and choose which discussions wake it.` : "";
+    el("assistant-workspace").textContent = state.workspace ? `Workspace: ${state.workspace}` : "";
+    el("assistant-agora").textContent = meaning();
     el("assistant-detail").textContent = state.detail || "";
     el("assistant-detail").hidden = !state.detail;
     if (fill) {
@@ -150,6 +166,7 @@
   }));
   el("assistant-open").addEventListener("click", () => operation(() => act("open_approval")));
   el("assistant-check").addEventListener("click", () => operation(() => act("check")));
+  el("assistant-new-code").addEventListener("click", () => operation(() => act("new_code")));
   el("assistant-turn").addEventListener("click", () => operation(() => act(state.on ? "turn_off" : "turn_on")));
   el("assistant-manage").addEventListener("click", () => operation(() => act("manage")));
   el("assistant-forget").addEventListener("click", () => {

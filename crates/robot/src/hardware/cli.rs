@@ -26,6 +26,31 @@ pub async fn pair(
     state.pair_prepared(&approval, &body).await
 }
 
+/// Ask for another approval with the same Agora, source and label, and a new proof.
+/// # Errors
+/// Keeps the state file as it was unless Agora gives the new code.
+pub async fn pair_again(path: &Path, approval: &str) -> Result<Pairing, Error> {
+    let _guard = store::lock(path)?;
+    let before: Session = store::read(path)?;
+    let state = Session::new(&before.origin, before.source, before.label, random_id()?)?;
+    let (approval, body) = state.prepare_pair(approval).await?;
+    let next = store::sibling(path, ".next.json");
+    if next.try_exists()? {
+        store::remove(&next)?;
+    }
+    store::write_new(&next, &state)?;
+    match state.pair_prepared(&approval, &body).await {
+        Ok(pairing) => {
+            store::replace(&next, path)?;
+            Ok(pairing)
+        }
+        Err(refused) => {
+            store::remove(&next)?;
+            Err(refused)
+        }
+    }
+}
+
 /// Send or retry one durably persisted CLI observation.
 /// # Errors
 /// Leaves the pending document intact unless its exact receipt is acknowledged.
@@ -296,6 +321,38 @@ mod tests {
         .await;
         assert!(matches!(unavailable_source, Err(Error::Board(_))));
         assert!(!path.try_exists()?);
+        std::fs::remove_dir_all(dir)?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn an_approval_asked_again_in_vain_leaves_the_state_as_it_was() -> anyhow::Result<()> {
+        let _installed = rustls::crypto::aws_lc_rs::default_provider().install_default();
+        let dir = std::env::temp_dir().join(format!("nexa-pair-again-{}", random_id()?));
+        std::fs::create_dir(&dir)?;
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))?;
+        let declaration = dir.join("declaration.json");
+        std::fs::write(
+            &declaration,
+            br#"{"firmware_version":"1","platform":{"os":"macos"},"capabilities":[{"name":"assistant.wake","kind":"actuate","params":{}}]}"#,
+        )?;
+        let listens = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let nobody = format!("https://{}", listens.local_addr()?);
+        drop(listens);
+        let path = dir.join("link.json");
+        let source = Source::Declared {
+            declaration,
+            class: crate::hardware::DeclaredClass::Gateway,
+        };
+        store::write_new(
+            &path,
+            &Session::new(&nobody, source, "My Mac".into(), random_id()?)?,
+        )?;
+        let before = std::fs::read(&path)?;
+        let again = pair_again(&path, &nobody).await;
+        assert!(matches!(again, Err(Error::Transport(_))), "{again:?}");
+        assert_eq!(std::fs::read(&path)?, before);
+        assert!(!store::sibling(&path, ".next.json").try_exists()?);
         std::fs::remove_dir_all(dir)?;
         Ok(())
     }

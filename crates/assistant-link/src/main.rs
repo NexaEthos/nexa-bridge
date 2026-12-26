@@ -9,6 +9,7 @@ use std::process::ExitCode;
 
 use nexa_assistant_link::config::Config;
 use nexa_assistant_link::run::run;
+use nexa_assistant_link::wake::Agora;
 use nexa_assistant_link::{ENDED_EXIT_STATUS, declaration};
 
 /// Set by the desktop app: the link then stops when its stdin ends.
@@ -16,7 +17,7 @@ const SUPERVISOR_PIPE: &str = "ASSISTANT_LINK_SUPERVISOR_PIPE";
 
 const HELP: &str = "nexa-assistant-link: wakes your Codex when a message arrives in Agora\n\n\
 declaration\n    print the link's declaration, for `nexa-robot pair-declared … gateway <declaration.json> …`\n\
-run <config.json>\n    ask for wakes and queue each one to Codex; the configuration names robot, state, workspace, codex and thread; exits with 77 once Agora refuses the link\n\n\
+run <config.json>\n    ask for wakes and queue each one to Codex; the configuration names robot, state, workspace, codex and thread; prints \"on\", \"off\" or \"no_answer\" each time what Agora says of the link changes; exits with 77 once Agora refuses the link\n\n\
 The link reads nothing of Agora: each wake is two integers, and Codex reads the message with its own Nexa connection.";
 
 /// Resolve when the supervisor's pipe on stdin ends: the app that started the link is gone.
@@ -27,6 +28,16 @@ async fn pipe_closed() {
     .await;
     if let Ok(Err(error)) = read {
         tracing::warn!(%error, "the supervisor's pipe failed; stopping");
+    }
+}
+
+/// One JSON word a line on standard output, for whoever started the link.
+fn tell(agora: Agora) {
+    let said = serde_json::to_string(&agora)
+        .map_err(std::io::Error::from)
+        .and_then(|word| writeln!(std::io::stdout(), "{word}"));
+    if let Err(error) = said {
+        tracing::warn!(%error, ?agora, "what Agora says of the link could not be told");
     }
 }
 
@@ -49,11 +60,11 @@ async fn main() -> anyhow::Result<ExitCode> {
             let config = Config::load(Path::new(path))?;
             let refusal = if std::env::var_os(SUPERVISOR_PIPE).is_some() {
                 tokio::select! {
-                    refusal = run(&config) => refusal,
+                    refusal = run(&config, tell) => refusal,
                     () = pipe_closed() => return Ok(ExitCode::SUCCESS),
                 }
             } else {
-                run(&config).await
+                run(&config, tell).await
             };
             writeln!(std::io::stderr(), "Agora refused this link: {refusal}")?;
             Ok(ExitCode::from(ENDED_EXIT_STATUS))
