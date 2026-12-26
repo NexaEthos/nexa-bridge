@@ -183,13 +183,16 @@ mod tests {
         );
     }
 
-    /// Asks an address of this computer, over HTTPS, what `takes` does with the connection.
-    async fn asked(takes: impl FnOnce(tokio::net::TcpListener)) -> anyhow::Result<String> {
+    /// What is said of an address of this computer, asked over HTTPS, when `takes` has its listener.
+    async fn asked(
+        within: std::time::Duration,
+        takes: impl FnOnce(tokio::net::TcpListener),
+    ) -> anyhow::Result<String> {
         let _installed = rustls::crypto::aws_lc_rs::default_provider().install_default();
         let listens = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
         let address = listens.local_addr()?;
         takes(listens);
-        let client = super::super::client::https_client(std::time::Duration::from_millis(300))?;
+        let client = super::super::client::https_client(within)?;
         let asked = client.get(format!("https://{address}/a-path")).send().await;
         let Err(failed) = asked else {
             anyhow::bail!("nothing answers there");
@@ -202,7 +205,7 @@ mod tests {
     #[tokio::test]
     async fn an_agora_that_does_not_answer_is_told_from_one_that_is_not_there() -> anyhow::Result<()>
     {
-        let held = asked(|listens| {
+        let held = asked(std::time::Duration::from_millis(300), |listens| {
             tokio::spawn(async move {
                 let connection = listens.accept().await;
                 std::future::pending::<()>().await;
@@ -212,7 +215,8 @@ mod tests {
         .await?;
         assert!(held.starts_with("Agora did not answer in time."), "{held}");
         assert!(held.contains("allow Nexa Bridge or nexa-robot"), "{held}");
-        let gone = asked(drop).await?;
+        // Windows asks a closed port again for two seconds before it says that it is refused.
+        let gone = asked(std::time::Duration::from_secs(30), drop).await?;
         assert!(gone.starts_with("Agora could not be reached: "), "{gone}");
         assert!(gone.contains("refused"), "{gone}");
         Ok(())
