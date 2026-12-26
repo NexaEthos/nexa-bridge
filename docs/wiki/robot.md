@@ -342,6 +342,10 @@ exists.
 
 ## Changelog
 
+- 2026-12-26 — A request that fails says which of three things happened: no answer in time, Agora out of reach with the
+  cause, an answer that is not Agora's. On a Mac with a firewall that asks for each new program, the connection opens
+  and waits for a person until the time is over: the first pairing of the Assistant tab met it, and the words spoke of
+  an observation to send again ([#shared-hardware-client](#shared-hardware-client)).
 - 2026-12-14 — the wake doors of an assistant link: `wakes`, `wake-taken`, `wake-outcome` ([#wakes](#wakes)).
 - 2026-11-14 — `photo`: a declared device sends one photo of a running command, bytes and digest as they are;
   the workspace decides whether the command may publish it ([#commands](#commands)).

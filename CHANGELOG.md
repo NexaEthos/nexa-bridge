@@ -18,6 +18,17 @@ lives in the wiki pages under `docs/wiki/`.
   runs the link while the app is open. It finds Codex's command line by itself, inside the ChatGPT app too. The Mac
   bundle now includes `nexa-robot` and `nexa-assistant-link`.
 
+### Changed
+
+- When Agora does not answer in time, `nexa-robot` and the app say so, apart from an address that cannot be reached and
+  from an answer that is not Agora's, and name the firewall that may be waiting for a person to allow the program. The
+  words no longer speak of observations while a computer is being linked.
+
+### Fixed
+
+- The app no longer opens an empty window when the system keychain asks for permission at the start: the credentials are
+  read apart from the window, which loads meanwhile and opens once the keychain has answered.
+
 ### Security
 
 - Dependencies updated for RUSTSEC-2026-0592, -0594, -0649, -0650 and -0659 (`url`, `cookie`, `serde_json`), and

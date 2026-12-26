@@ -377,7 +377,7 @@ pub(super) async fn failure(response: Response) -> Error {
             .get(reqwest::header::RETRY_AFTER)
             .and_then(|value| value.to_str().ok())
             .and_then(|value| value.parse::<u64>().ok())
-            .map_or_else(|| Error::Contract("Rate-limited response lacks Retry-After; retain the event and inspect the server response"), Error::RateLimited);
+            .map_or(Error::Contract("Rate-limited response lacks Retry-After; retain the event and inspect the server response"), Error::RateLimited);
     }
     let refusal = response
         .bytes()

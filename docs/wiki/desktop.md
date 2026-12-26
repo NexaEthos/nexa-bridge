@@ -397,6 +397,11 @@ Status details remain available in a tooltip when truncated, and clipboard/subsc
 Tray/menu/window errors are logged rather than discarded; application construction and TLS-provider
 initialization return errors instead of panicking or continuing silently.
 
+At the start the saved credentials are read on a blocking worker, never on the main thread. macOS asks a person before
+a program with another signature reads a keychain item, and the read waits for the answer; WebKit starts the page's own
+process through the main thread and gives it up when that thread does not answer, which left a white panel until the
+next start. The panel, or the connection, opens once the keychain has answered.
+
 The desktop requires a `wss://` relay with no credentials, query, or fragment in its URL, and a nonzero
 loopback listen port. Model-server addresses are normalized on Save as well as discovery; only HTTP(S) origins
 are accepted. Headless bridge/connector configuration now enforces credential-free origins, WSS relay
@@ -513,6 +518,9 @@ repository.
 
 ## Changelog
 
+- 2026-12-26 — The credentials are read off the main thread at the start. Found on a Mac where a test build took the
+  place of the signed app: the keychain's question stayed open for 305 seconds, WebKit logged «web process failed to
+  launch» and the panel was white; the next start, already allowed, loaded it.
 - 2026-12-22 — The Mac app has an Assistant tab and carries the two programs of the assistant link.
 - 2026-11-11 — Pointed hardware management at Integrations / Physical AI; existing installed
   versions retain compatibility through the web application's former-route redirect.
