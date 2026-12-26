@@ -17,11 +17,21 @@ pub enum Error {
     /// The local ROS source could not be observed.
     #[error(transparent)]
     Ros(#[from] crate::ros::RosError),
-    /// The HTTPS operation failed without disclosing its URL.
+    /// Agora did not answer in time; a connection a firewall holds until a person allows it ends here too.
     #[error(
-        "Hardware HTTPS request failed: {0}; retry the same observation to preserve its event ID"
+        "Agora did not answer in time. Check the connection, and whether a firewall on this computer is waiting for you to allow Nexa Bridge or nexa-robot, then try again. Nothing waiting to be sent is lost"
     )]
-    Transport(reqwest::Error),
+    TimedOut,
+    /// Agora could not be reached, or broke off: the cause, without the URL.
+    #[error(
+        "Agora could not be reached: {0}. Check the connection and the Agora address, then try again. Nothing waiting to be sent is lost"
+    )]
+    Transport(String),
+    /// What answered is not the answer of an Agora: the cause, without the URL.
+    #[error(
+        "The answer was not one Agora gives: {0}. Check the Agora address. Nothing waiting to be sent is lost"
+    )]
+    Unreadable(String),
     /// An invariant failed; the message describes recovery.
     #[error("{0}")]
     Contract(&'static str),
@@ -46,7 +56,20 @@ pub enum Error {
 
 impl From<reqwest::Error> for Error {
     fn from(error: reqwest::Error) -> Self {
-        Self::Transport(error.without_url())
+        if error.is_timeout() {
+            return Self::TimedOut;
+        }
+        let decoding = error.is_decode();
+        let error = error.without_url();
+        let mut cause: &dyn std::error::Error = &error;
+        while let Some(source) = cause.source() {
+            cause = source;
+        }
+        if decoding {
+            Self::Unreadable(cause.to_string())
+        } else {
+            Self::Transport(cause.to_string())
+        }
     }
 }
 
@@ -158,5 +181,40 @@ mod tests {
             bare.to_string()
                 .starts_with("Hardware API returned HTTP 502;")
         );
+    }
+
+    /// Asks an address of this computer, over HTTPS, what `takes` does with the connection.
+    async fn asked(takes: impl FnOnce(tokio::net::TcpListener)) -> anyhow::Result<String> {
+        let _installed = rustls::crypto::aws_lc_rs::default_provider().install_default();
+        let listens = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let address = listens.local_addr()?;
+        takes(listens);
+        let client = super::super::client::https_client(std::time::Duration::from_millis(300))?;
+        let asked = client.get(format!("https://{address}/a-path")).send().await;
+        let Err(failed) = asked else {
+            anyhow::bail!("nothing answers there");
+        };
+        let said = Error::from(failed).to_string();
+        anyhow::ensure!(!said.contains("a-path"), "the URL is told: {said}");
+        Ok(said)
+    }
+
+    #[tokio::test]
+    async fn an_agora_that_does_not_answer_is_told_from_one_that_is_not_there() -> anyhow::Result<()>
+    {
+        let held = asked(|listens| {
+            tokio::spawn(async move {
+                let connection = listens.accept().await;
+                std::future::pending::<()>().await;
+                drop(connection);
+            });
+        })
+        .await?;
+        assert!(held.starts_with("Agora did not answer in time."), "{held}");
+        assert!(held.contains("allow Nexa Bridge or nexa-robot"), "{held}");
+        let gone = asked(drop).await?;
+        assert!(gone.starts_with("Agora could not be reached: "), "{gone}");
+        assert!(gone.contains("refused"), "{gone}");
+        Ok(())
     }
 }

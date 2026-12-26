@@ -319,16 +319,21 @@ fn set_up(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let handle = app.handle().clone();
-    match ui_state(&handle) {
-        Ok(state) if state.ready => {
-            toggle(&handle);
+    // Never on the main thread: while the keychain asks a person, WebKit gives up on the panel's page.
+    tauri::async_runtime::spawn_blocking(move || {
+        let context = handle.state::<DesktopContext>();
+        let operation = context.operations.blocking_lock();
+        let state = ui_state(&handle);
+        drop(operation);
+        match state {
+            Ok(state) if state.ready => toggle(&handle),
+            Ok(_) => tray::show_panel(&handle),
+            Err(e) => {
+                tracing::error!(error = %e, "cannot load desktop state");
+                tray::show_panel(&handle);
+            }
         }
-        Ok(_) => tray::show_panel(&handle),
-        Err(e) => {
-            tracing::error!(error = %e, "cannot load desktop state");
-            tray::show_panel(&handle);
-        }
-    }
+    });
     Ok(())
 }
 
