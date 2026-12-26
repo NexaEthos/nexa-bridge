@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result, ensure};
-use nexa_assistant_link::{ENDED_EXIT_STATUS, config, declaration};
+use nexa_assistant_link::{ENDED_EXIT_STATUS, chats, config, declaration};
 use nexa_robot::hardware::{self, DeclaredClass, Pairing, Source};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter as _, Manager as _, State};
@@ -29,6 +29,7 @@ const CONFIG: &str = "config.json";
 pub struct Assistant {
     operations: tokio::sync::Mutex<()>,
     process: Mutex<Process>,
+    listing: tokio::sync::watch::Sender<()>,
 }
 
 #[derive(Default)]
@@ -44,6 +45,7 @@ struct Record {
     approval_origin: String,
     codex: PathBuf,
     chat: String,
+    chat_title: Option<String>,
     code: Option<String>,
     verification_uri: Option<String>,
     expires_at: Option<u64>,
@@ -56,6 +58,7 @@ pub struct View {
     paired: bool,
     codex: String,
     chat: String,
+    chat_title: Option<String>,
     pairing_code: Option<String>,
     expires_at: Option<u64>,
     workspace: Option<String>,
@@ -69,8 +72,15 @@ pub struct Begin {
     api_origin: String,
     approval_origin: String,
     label: String,
-    codex: String,
+    choice: Choice,
+}
+
+/// The program and the chat, as the panel gives them: the chat by its id, its title only to show it again.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct Choice {
+    codex: PathBuf,
     chat: String,
+    chat_title: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -88,13 +98,22 @@ fn home(context: &DesktopContext) -> PathBuf {
     context.dir.join("assistant")
 }
 
-/// The first place Codex's own installers put its command line, for the person to confirm or change.
+/// Where Codex's own installers put its command line, and where the `ChatGPT` app carries it.
+fn usual_places(home: &Path) -> [PathBuf; 5] {
+    let within = "Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex";
+    [
+        home.join(".local/bin/codex"),
+        "/opt/homebrew/bin/codex".into(),
+        "/usr/local/bin/codex".into(),
+        Path::new("/").join(within),
+        home.join(within),
+    ]
+}
+
+/// The first of the usual places that holds a program.
 fn usual_codex() -> Option<PathBuf> {
-    let local = std::env::var_os("HOME").map(|home| Path::new(&home).join(".local/bin/codex"));
-    local
-        .into_iter()
-        .chain(["/opt/homebrew/bin/codex", "/usr/local/bin/codex"].map(PathBuf::from))
-        .find(|path| path.is_file())
+    let home = PathBuf::from(std::env::var_os("HOME")?);
+    usual_places(&home).into_iter().find(|path| path.is_file())
 }
 
 fn load(dir: &Path) -> Result<Option<Record>> {
@@ -141,13 +160,18 @@ fn remove(path: &Path) -> Result<()> {
     }
 }
 
-fn check_choice(codex: &Path, chat: &str) -> Result<()> {
+fn check_codex(codex: &Path) -> Result<()> {
     config::check_program(codex, "Codex's command line")?;
     ensure!(
         codex.is_file(),
         "There is no program at {}; enter where Codex's command line is",
         codex.display()
     );
+    Ok(())
+}
+
+fn check_choice(codex: &Path, chat: &str) -> Result<()> {
+    check_codex(codex)?;
     config::check_thread(chat)
 }
 
@@ -172,6 +196,7 @@ impl Assistant {
                 paired: true,
                 codex: record.codex.display().to_string(),
                 chat: record.chat,
+                chat_title: record.chat_title,
                 pairing_code: record.code,
                 expires_at: record.expires_at,
                 workspace: record.workspace,
@@ -183,6 +208,7 @@ impl Assistant {
                 paired: false,
                 codex: usual_codex().map_or_else(String::new, |path| path.display().to_string()),
                 chat: String::new(),
+                chat_title: None,
                 pairing_code: None,
                 expires_at: None,
                 workspace: None,
@@ -385,6 +411,21 @@ pub async fn assistant_state(
         .map_err(err)
 }
 
+/// Codex's own list of its chats, for the person to choose one; asked again, the list still on its way is dropped.
+#[tauri::command]
+pub async fn assistant_chats(
+    link: State<'_, Assistant>,
+    codex: PathBuf,
+) -> Result<Vec<chats::Chat>, String> {
+    check_codex(&codex).map_err(err)?;
+    link.listing.send_replace(());
+    let mut asked_again = link.listing.subscribe();
+    tokio::select! {
+        listed = chats::list(&codex) => listed.map_err(err),
+        _ = asked_again.changed() => Err("The list was asked for again".to_owned()),
+    }
+}
+
 #[tauri::command]
 pub async fn assistant_begin(
     context: State<'_, DesktopContext>,
@@ -410,9 +451,7 @@ async fn begin(context: &DesktopContext, request: Begin) -> Result<Record> {
     } else {
         nexa_link::agora::origin(&request.approval_origin)?
     };
-    let codex = PathBuf::from(request.codex.trim());
-    let chat = request.chat.trim().to_owned();
-    check_choice(&codex, &chat)?;
+    check_choice(&request.choice.codex, &request.choice.chat)?;
     let state = dir.join(STATE);
     // Without its record a state file is what an interrupted pairing left: no approval ever used it.
     remove(&state)?;
@@ -430,7 +469,7 @@ async fn begin(context: &DesktopContext, request: Begin) -> Result<Record> {
         }
     };
     pairing.approval_uri(&approval)?;
-    let record = pending(approval, codex, chat, &pairing, now()?);
+    let record = pending(approval, request.choice, &pairing, now()?);
     write(&dir, RECORD, &record)?;
     context
         .app
@@ -439,11 +478,12 @@ async fn begin(context: &DesktopContext, request: Begin) -> Result<Record> {
     Ok(record)
 }
 
-fn pending(approval: String, codex: PathBuf, chat: String, pairing: &Pairing, now: u64) -> Record {
+fn pending(approval: String, choice: Choice, pairing: &Pairing, now: u64) -> Record {
     Record {
         approval_origin: approval,
-        codex,
-        chat,
+        codex: choice.codex,
+        chat: choice.chat,
+        chat_title: choice.chat_title,
         code: Some(pairing.code.clone()),
         verification_uri: Some(pairing.verification_uri.clone()),
         expires_at: Some(now.saturating_add(pairing.expires_in)),
@@ -477,22 +517,22 @@ pub async fn assistant_action(
 pub async fn assistant_choose(
     context: State<'_, DesktopContext>,
     link: State<'_, Assistant>,
-    codex: String,
-    chat: String,
+    choice: Choice,
 ) -> Result<View, String> {
     let _operation = link.operations.lock().await;
-    choose(&context, codex.trim(), chat.trim())
+    choose(&context, choice)
         .and_then(|record| link.view(Some(record)))
         .map_err(err)
 }
 
-fn choose(context: &DesktopContext, codex: &str, chat: &str) -> Result<Record> {
+fn choose(context: &DesktopContext, choice: Choice) -> Result<Record> {
     let dir = home(context);
     let previous = load(&dir)?.context("Pair the assistant link first")?;
-    check_choice(Path::new(codex), chat)?;
+    check_choice(&choice.codex, &choice.chat)?;
     let record = Record {
-        codex: codex.into(),
-        chat: chat.to_owned(),
+        codex: choice.codex,
+        chat: choice.chat,
+        chat_title: choice.chat_title,
         ..previous
     };
     write(&dir, RECORD, &record)?;
@@ -581,12 +621,19 @@ mod tests {
         }
     }
 
+    fn choice() -> Choice {
+        Choice {
+            codex: "/bin/ls".into(),
+            chat: "01a2707d-632e-7712-b867-c7baaa4bd3bb".into(),
+            chat_title: Some("The orders".into()),
+        }
+    }
+
     #[test]
     fn a_new_link_waits_for_its_approval_and_is_off() {
         let record = pending(
             "https://agora.example.com".into(),
-            "/bin/ls".into(),
-            "my chat".into(),
+            choice(),
             &pairing(),
             100,
         );
@@ -602,13 +649,7 @@ mod tests {
             crate::settings::generate_api_key()?
         ));
         assert_eq!(load(&dir)?, None);
-        let record = pending(
-            "https://a.example.com".into(),
-            "/bin/ls".into(),
-            "c".into(),
-            &pairing(),
-            1,
-        );
+        let record = pending("https://a.example.com".into(), choice(), &pairing(), 1);
         write(&dir, RECORD, &record)?;
         assert_eq!(load(&dir)?, Some(record));
         let mode = |path: &Path| std::fs::metadata(path).map(|m| m.permissions().mode() & 0o777);
@@ -626,5 +667,26 @@ mod tests {
         assert!(check_choice(Path::new("codex"), "x").is_err());
         assert!(check_choice(Path::new("/nowhere/codex"), "x").is_err());
         assert!(check_choice(Path::new("/bin/ls"), "").is_err());
+    }
+
+    #[test]
+    fn a_link_paired_before_its_chat_had_a_title_is_still_read() -> Result<()> {
+        let record = pending("https://a.example.com".into(), choice(), &pairing(), 1);
+        let mut saved = serde_json::to_value(&record)?;
+        if let Some(fields) = saved.as_object_mut() {
+            fields.remove("chat_title");
+        }
+        let read: Record = serde_json::from_value(saved)?;
+        assert_eq!(read.chat_title, None);
+        assert_eq!(read.chat, record.chat);
+        Ok(())
+    }
+
+    #[test]
+    fn the_command_line_the_chatgpt_app_carries_is_among_the_usual_places() {
+        let places = usual_places(Path::new("/home/me"));
+        assert_eq!(places[0], Path::new("/home/me/.local/bin/codex"));
+        assert!(places[3].starts_with("/Applications/ChatGPT.app"));
+        assert!(places[4].starts_with("/home/me/Applications/ChatGPT.app"));
     }
 }

@@ -14,8 +14,9 @@ lives in the wiki pages under `docs/wiki/`.
 - `nexa-assistant-link`, the assistant link: it asks for wakes through those doors and queues each one to Codex
   with Codex's own CLI (`codex queue`, separate arguments, no shell, a fixed text with the two integers), then
   reports what Codex answered. It reads nothing of Agora and holds no MCP token.
-- The Mac app has an Assistant tab that pairs the assistant link, chooses the Codex program and the chat to wake,
-  and runs the link while the app is open. The Mac bundle now includes `nexa-robot` and `nexa-assistant-link`.
+- The Mac app has an Assistant tab that pairs the assistant link, lists the Codex chats to choose the one to wake, and
+  runs the link while the app is open. It finds Codex's command line by itself, inside the ChatGPT app too. The Mac
+  bundle now includes `nexa-robot` and `nexa-assistant-link`.
 
 ### Security
 

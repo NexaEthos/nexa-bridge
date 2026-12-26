@@ -50,13 +50,20 @@ its two other sidecars.
 1. **Pair.** The panel writes the declaration, runs `nexa-robot pair-declared` and opens the approval page. The
    person approves in the browser and chooses the MCP connection; the app never approves anything. The link has an
    Agora address of its own, the models' one to begin with, so it can lead to another Agora than the models do.
-2. **Choose.** The Codex program and the chat to wake. The app checks that the program exists and that the chat is
-   named on one line.
+2. **Choose.** The chat to wake, from the list Codex itself gives; the app keeps its session id, which a new name
+   does not change. The Codex program is found where its installers put it (`~/.local/bin`, Homebrew,
+   `/usr/local/bin`) or inside the ChatGPT app, and the person says where it is only when it is elsewhere. The VS Code
+   extension's own copy is not looked for: its path carries a version and goes at the next update.
 3. **Run.** Once the approval is there the app starts the link and keeps it running, again at the next start of the
    app. The panel's switch is the computer's own: Agora's switch for the link stays off until the person turns it on
    there, and no wake arrives before that.
 4. **Manage.** **Open in Agora** opens `/integrations/assistant` on the approval origin: the computers linked, each
    with the page where the person turns it on and says what wakes Codex.
+
+The list is `codex app-server`'s `thread/list`, asked on its stdio when the tab opens, read to its last page and closed
+at once: a chat's name (or the first line it opens with), its folder and its last use. Nothing of it leaves the Mac or
+is written down but the chosen chat's id and title. The panel stays usable while Codex answers, and asking again drops
+the list still on its way.
 
 The app's settings live in `assistant/` under its configuration directory, readable by their owner alone. The app
 holds the link's stdin (`ASSISTANT_LINK_SUPERVISOR_PIPE=true`), so the link stops with the app however the app ends.
@@ -83,6 +90,8 @@ two minutes is reported failed. With Codex closed the message waits in Agora; th
 
 ## Changelog
 
+- 2026-12-26 — The Mac app lists the Codex chats to choose from, and finds Codex inside the ChatGPT app: a chat's exact
+  name and a program's path were too much to ask of a person.
 - 2026-12-25 — The app's button opens the page of the computers linked, `/integrations/assistant`.
 - 2026-12-22 — The Mac app pairs, configures and runs the link. A refusal the person must resolve ends the link
   instead of being asked again every minute; a thread may be given by its exact name.

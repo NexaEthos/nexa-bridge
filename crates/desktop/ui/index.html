@@ -231,12 +231,19 @@ nexa-robot observe \
               <p class="hint">Supplied by your installer. Change it only to link this Mac to another Agora you trust; your models stay where they are.</p>
             </details>
           </div>
-          <label for="assistant-codex">Codex command line</label>
-          <input id="assistant-codex" type="text" spellcheck="false" placeholder="/Users/you/.local/bin/codex" />
-          <p class="hint">Its full path. In a terminal, <code>which codex</code> shows it.</p>
           <label for="assistant-chat">Codex chat to wake</label>
-          <input id="assistant-chat" type="text" spellcheck="false" placeholder="The chat's exact name, or its session id" />
-          <p class="hint">The chat that already works with your Nexa connection. Bridge never reads your chats.</p>
+          <div class="row">
+            <select id="assistant-chat"></select>
+            <button id="assistant-chats" class="ghost">Refresh</button>
+          </div>
+          <p id="assistant-chats-note" class="hint" role="status"></p>
+          <p class="hint">Choose the chat that already works with your Nexa connection. Codex itself gives this list, and it stays on this Mac.</p>
+          <details id="assistant-place" class="hardware-link-details">
+            <summary>Where Codex is</summary>
+            <label for="assistant-codex">Codex command line</label>
+            <input id="assistant-codex" type="text" spellcheck="false" placeholder="/Users/you/.local/bin/codex" />
+            <p class="hint">Bridge looks where Codex and the ChatGPT app usually put it. Change it only if yours is elsewhere: in a terminal, <code>which codex</code> shows its full path.</p>
+          </details>
           <div class="device-actions">
             <button id="assistant-pair" class="primary">Connect to Agora</button>
             <button id="assistant-turn" class="primary" hidden>Turn on</button>

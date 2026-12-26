@@ -3,10 +3,11 @@
   const { invoke } = window.__TAURI__.core;
   const { listen } = window.__TAURI__.event;
   const el = (id) => document.getElementById(id);
-  const FIELDS = ["assistant-name", "assistant-codex", "assistant-chat"];
   let busy = false;
   let changed = false;
   let state = null;
+  let chats = [];
+  let listing = 0;
 
   function error(message) {
     el("assistant-error").textContent = message;
@@ -14,7 +15,7 @@
   }
 
   function controls() {
-    for (const item of el("assistant-panel").querySelectorAll("button, input")) item.disabled = busy;
+    for (const item of el("assistant-panel").querySelectorAll("button, input, select")) item.disabled = busy;
   }
 
   async function operation(run) {
@@ -26,7 +27,7 @@
       await run();
     } catch (failure) {
       changed = true;
-      error(String(failure));
+      error(failure.message ?? String(failure));
     }
     try {
       // The link's process may have changed state while the operation ran, or the operation stopped halfway.
@@ -48,6 +49,57 @@
     return state.up ? "On: waiting for messages from Agora" : "Starting…";
   }
 
+  const short = (title) => (title.length > 60 ? `${title.slice(0, 60)}…` : title);
+
+  function described(chat) {
+    const when = new Date(chat.used_at * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+    return [short(chat.title), chat.folder, when].filter(Boolean).join(" · ");
+  }
+
+  // The chosen chat stays in the list even when Codex no longer shows it, so that nothing changes by itself.
+  function offer(chosen, title) {
+    const options = chats.map((chat) => new Option(described(chat), chat.id));
+    if (chosen && !chats.some((chat) => chat.id === chosen)) options.unshift(new Option(short(title || chosen), chosen));
+    const none = new Option("Choose a chat", "");
+    none.disabled = true;
+    el("assistant-chat").replaceChildren(none, ...options);
+    el("assistant-chat").value = chosen;
+  }
+
+  function titleOf(id) {
+    return chats.find((chat) => chat.id === id)?.title ?? (id === state?.chat ? state.chat_title : null);
+  }
+
+  // Ask Codex for its chats; the panel stays usable meanwhile, and only the last answer asked for counts.
+  async function list() {
+    const mine = ++listing;
+    const codex = el("assistant-codex").value.trim();
+    const note = el("assistant-chats-note");
+    if (!codex) {
+      el("assistant-place").open = true;
+      note.textContent = "Codex was not found on this Mac. Install it, or say below where it is.";
+      return;
+    }
+    note.textContent = "Asking Codex for your chats…";
+    let answer = [];
+    let said = "";
+    let failed = false;
+    try {
+      answer = await invoke("assistant_chats", { codex });
+      if (!answer.length) said = "Codex has no chats yet. Start one in Codex, then refresh.";
+    } catch (failure) {
+      said = String(failure);
+      failed = true;
+    }
+    if (mine !== listing) return;
+    if (failed) el("assistant-place").open = true;
+    const chosen = el("assistant-chat").value;
+    const title = titleOf(chosen);
+    chats = answer;
+    note.textContent = said;
+    offer(chosen, title);
+  }
+
   function render(next, fill) {
     state = next;
     el("assistant-status").textContent = headline();
@@ -57,7 +109,7 @@
     el("assistant-detail").hidden = !state.detail;
     if (fill) {
       el("assistant-codex").value = state.codex;
-      el("assistant-chat").value = state.chat;
+      offer(state.chat, state.chat_title);
     }
     const pending = state.paired && !state.workspace;
     el("assistant-pairing").hidden = !pending;
@@ -77,20 +129,24 @@
     render(await invoke("assistant_action", { action }), true);
   }
 
-  const choice = () => ({ codex: el("assistant-codex").value.trim(), chat: el("assistant-chat").value.trim() });
+  function choice() {
+    const [codex, chat] = [el("assistant-codex").value.trim(), el("assistant-chat").value];
+    if (!codex) throw new Error("Say where Codex is.");
+    if (!chat) throw new Error("Choose the chat to wake.");
+    return { codex, chat, chat_title: titleOf(chat) };
+  }
 
   el("assistant-pair").addEventListener("click", () => operation(async () => {
     const [api, approval] = [el("assistant-api").value.trim(), el("assistant-approval").value.trim()];
     if (!api) throw new Error("Enter your Agora address before connecting.");
     const label = el("assistant-name").value.trim();
-    const { codex, chat } = choice();
-    if (!label || !codex || !chat) throw new Error("Enter a name, where Codex is and the chat to wake.");
+    if (!label) throw new Error("Enter a name for this Mac in Agora.");
     render(await invoke("assistant_begin", {
-      request: { api_origin: api, approval_origin: approval, label, codex, chat },
+      request: { api_origin: api, approval_origin: approval, label, choice: choice() },
     }), true);
   }));
   el("assistant-save").addEventListener("click", () => operation(async () => {
-    render(await invoke("assistant_choose", choice()), true);
+    render(await invoke("assistant_choose", { choice: choice() }), true);
   }));
   el("assistant-open").addEventListener("click", () => operation(() => act("open_approval")));
   el("assistant-check").addEventListener("click", () => operation(() => act("check")));
@@ -113,7 +169,11 @@
     render(await invoke("assistant_state"), fill);
   }
 
-  el("tab-assistant").addEventListener("click", () => operation(() => read(true)));
+  el("assistant-chats").addEventListener("click", () => void list());
+  el("assistant-codex").addEventListener("change", () => void list());
+  el("tab-assistant").addEventListener("click", () => {
+    void operation(() => read(true)).then(list);
+  });
   // Back from the browser: the approval may be there.
   window.addEventListener("focus", () => {
     if (el("assistant-panel").hidden || !state?.pairing_code) return;
