@@ -136,8 +136,18 @@ The compatibility re-export in webpki-roots is recognized by cargo-deny without 
 
 The unmaintained-crate policy checks workspace dependencies; Tauri's Linux GTK3 bindings
 carry upstream unmaintained notices with no safe upgrade. This is distinct from vulnerabilities:
-vulnerability, yanked-crate and explicitly enabled transitive unsound checks have no ignored IDs.
-The duplicate exception does not broaden the unmaintained policy.
+the yanked-crate and explicitly enabled transitive unsound checks have no ignored IDs, and the vulnerability
+check has one, below. The duplicate exception does not broaden the unmaintained policy.
+
+#### The one advisory exception {#advisory-exception}
+
+[RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724), in `zbus` before 6.9.0, User-approved. A
+program that can already write to the same D-Bus can send one message that cuts the desktop app off from the bus
+until the app is started again: availability only, nothing is read or changed. Only the Linux desktop app has `zbus`;
+macOS, Windows and the command-line binaries do not.
+
+No compatible release carries the fix: `tauri-plugin-single-instance`, `tauri-plugin-opener` and `keyring` 4 ask for
+`zbus` 5. The exception goes away when the two plugins and `keyring` have releases on `zbus` 6.
 
 The existing license list includes the CA bundle's CDLA-Permissive-2.0 data license and MPL-2.0
 dependencies used unmodified by Tauri (cssparser, selectors, dtoa-short and option-ext).
@@ -187,6 +197,8 @@ it?* If not, it belongs in a private repo.
 
 ## Changelog
 
+- 2026-12-27 — [One advisory exception](#advisory-exception), RUSTSEC-2026-0724 (`zbus`, the Linux desktop app only), until
+  Tauri's plugins and `keyring` release on `zbus` 6; `field-offset` 0.3.8 replaces the yanked 0.3.7.
 - 2026-12-22 — The GLib backport is removed: Tauri 2.13's GTK chain uses upstream GLib 0.22, which carries the fix of
   RUSTSEC-2024-0429. The transitive unsound check stays on.
 - 2026-10-17 — Added the contributor branch/review workflow and hardware acceptance requirements;
