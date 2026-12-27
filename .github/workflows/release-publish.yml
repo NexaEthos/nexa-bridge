@@ -436,8 +436,8 @@ jobs:
         run: |
           set -euo pipefail
           for target in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
-            bash .github/scripts/updater-sign.sh "$VERSION" "nexa-bridge-${target}.AppImage" candidate/desktop-"${target}"/*.AppImage
-            bash .github/scripts/updater-sign.sh "$VERSION" "nexa-bridge-${target}.deb" candidate/desktop-"${target}"/*.deb
+            bash .github/scripts/updater-sign.sh "$VERSION" "nexa-bridge-${target}.AppImage" candidate/desktop-"${target}"/*_"${VERSION}"_*.AppImage
+            bash .github/scripts/updater-sign.sh "$VERSION" "nexa-bridge-${target}.deb" candidate/desktop-"${target}"/*_"${VERSION}"_*.deb
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -510,8 +510,8 @@ jobs:
             for bin in nexa-llm-bridge nexa-llm-connector; do one "candidate/cli-${target}/${bin}" "${bin}-${target}"; done
           done
           for target in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
-            one "candidate/desktop-${target}/*.deb" "nexa-bridge-${target}.deb"
-            one "candidate/desktop-${target}/*.AppImage" "nexa-bridge-${target}.AppImage"
+            one "candidate/desktop-${target}/*_${VERSION}_*.deb" "nexa-bridge-${target}.deb"
+            one "candidate/desktop-${target}/*_${VERSION}_*.AppImage" "nexa-bridge-${target}.AppImage"
           done
           for target in aarch64-apple-darwin x86_64-apple-darwin; do
             for bin in nexa-llm-bridge nexa-llm-connector; do one "signed/cli-${target}/${bin}" "${bin}-${target}"; done

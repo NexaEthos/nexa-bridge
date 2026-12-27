@@ -114,7 +114,8 @@ group; they are the only jobs in the environment `release`, and publication foll
    installers' embedded executables included, is checked with `Get-AuthenticodeSignature`.
    Each platform job then signs its own updater bundles — the `.app.tar.gz`, the NSIS and MSI installers —
    over the bytes it produced; **`sign-linux`** signs the candidate's AppImage and Debian packages the same
-   way ([the updater channel](#the-updater-channel)).
+   way ([the updater channel](#the-updater-channel)). A Linux package is taken by its name and version, never by
+   its extension alone: the bundler keeps AppImages of its own tools beside the one it makes.
    Each job writes a **signing report** (`signing-report-<target>.json`): the digests of the candidate
    bytes it started from, the digests of what it produced, which candidate files those replace, the tools.
    That is where a packaging or signing difference is tracked — the compiled bytes are the candidate's,

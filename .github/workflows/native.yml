@@ -148,7 +148,7 @@ jobs:
           out="dist/desktop-${{ matrix.target }}"
           mkdir -p "$out"
           bundle="target/${{ matrix.target }}/release/bundle"
-          find "$bundle" -type f \( -name '*.dmg' -o -name '*.deb' -o -name '*.AppImage' -o -name '*.msi' -o -name '*-setup.exe' \) -exec cp {} "$out/" \;
+          find "$bundle" -type f -name 'Nexa Bridge_*' \( -name '*.dmg' -o -name '*.deb' -o -name '*.AppImage' -o -name '*.msi' -o -name '*-setup.exe' \) -exec cp {} "$out/" \;
           if [ -d "$bundle/macos" ]; then (cd "$bundle/macos" && for app in *.app; do tar -czf "$OLDPWD/$out/${app%.app}-${{ matrix.target }}.app.tar.gz" "$app"; done); fi
           ext=""
           case "${{ matrix.target }}" in *-windows-*) ext=".exe" ;; esac
