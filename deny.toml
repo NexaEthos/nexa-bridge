@@ -54,7 +54,6 @@ skip = [
     { name = "toml", version = "=0.8.2", reason = "User-approved: verified incompatible consumers; see docs/wiki/dependency-version-splits.md" },
     { name = "toml_datetime", version = "=0.6.3", reason = "User-approved: verified incompatible consumers; see docs/wiki/dependency-version-splits.md" },
     { name = "toml_edit", version = "=0.20.2", reason = "User-approved: verified incompatible consumers; see docs/wiki/dependency-version-splits.md" },
-    { name = "tower-http", version = "=0.6.11", reason = "User-approved: verified incompatible consumers; see docs/wiki/dependency-version-splits.md" },
     { name = "tungstenite", version = "=0.29.0", reason = "User-approved: verified incompatible consumers; see docs/wiki/dependency-version-splits.md" },
     { name = "windows-link", version = "=0.2.1", reason = "User-approved: verified incompatible consumers; see docs/wiki/dependency-version-splits.md" },
     { name = "windows-link", version = "=0.100.0", reason = "User-approved: verified incompatible consumers; see docs/wiki/dependency-version-splits.md" },
