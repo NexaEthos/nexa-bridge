@@ -5,10 +5,6 @@ version = 2
 yanked = "deny"
 unmaintained = "workspace"
 unsound = "all"
-# User-approved: this advisory only; see docs/wiki/development.md#advisory-exception.
-ignore = [
-    { id = "RUSTSEC-2026-0724", reason = "User-approved: Linux only, no compatible zbus carries the fix; see docs/wiki/development.md#advisory-exception" },
-]
 
 [licenses]
 version = 2
