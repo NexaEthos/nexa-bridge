@@ -3,7 +3,7 @@ allowed-duplicate-crates = [
   "base64", "block-buffer", "cpufeatures", "crypto-common", "digest",
   "dirs", "getrandom", "indexmap", "jni", "jni-sys",
   "r-efi", "serde_spanned",
-  "syn", "system-deps", "thiserror", "thiserror-impl", "toml", "toml_datetime", "toml_edit", "tower-http", "webpki-roots",
+  "syn", "system-deps", "thiserror", "thiserror-impl", "toml", "toml_datetime", "toml_edit", "webpki-roots",
   "winnow",
   "windows-link", "windows-sys",
   "windows-targets", "windows_aarch64_gnullvm", "windows_aarch64_msvc", "windows_i686_gnu",
